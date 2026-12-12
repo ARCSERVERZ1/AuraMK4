@@ -235,3 +235,42 @@ class DeviceTelemetryViewSet(viewsets.ModelViewSet):
         )
         qs = DeviceTelemetry.objects.filter(id__in=list(latest_ids)).order_by('-logged_at')
         return Response(self.get_serializer(qs, many=True).data)
+
+import json
+from django.http import JsonResponse
+from django.shortcuts import render
+from .models import LatchedPage
+
+
+def customizer_view(request):
+    slot = LatchedPage.get_slot()
+
+    if request.method == "POST":
+        try:
+            data = json.loads(request.body)
+        except json.JSONDecodeError:
+            return JsonResponse({"ok": False, "error": "Invalid JSON"}, status=400)
+
+        action = data.get("action")
+
+        if action == "latch":
+            code = data.get("html", "")
+            if not code.strip():
+                return JsonResponse({"ok": False, "error": "Empty HTML"}, status=400)
+            slot.html_content = code
+            slot.is_latched = True
+            slot.save()
+            return JsonResponse({"ok": True})
+
+        if action == "unlatch":
+            slot.html_content = ""
+            slot.is_latched = False
+            slot.save()
+            return JsonResponse({"ok": True})
+
+        return JsonResponse({"ok": False, "error": "Unknown action"}, status=400)
+
+    return render(request, "APPG_customizer.html", {
+        "is_latched": slot.is_latched,
+        "html_content": slot.html_content if slot.is_latched else "",
+    })

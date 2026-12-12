@@ -89,3 +89,13 @@ class DeviceTelemetry(models.Model):
 
     def __str__(self):
         return f"{self.username} - {self.device_model} (SOS: {self.sos_flag})"
+
+class LatchedPage(models.Model):
+    html_content = models.TextField(blank=True, default="")
+    is_latched = models.BooleanField(default=False)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    @classmethod
+    def get_slot(cls):
+        obj, _ = cls.objects.get_or_create(pk=1)
+        return obj
