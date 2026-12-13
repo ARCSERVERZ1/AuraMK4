@@ -1,0 +1,3522 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>J.A.R.V.I.S. // Solar Neural-Aura AI Core</title>
+  <style>
+    /* =========================================================================
+       PURE OBSIDIAN FULL-SCREEN VIEWPORT & HTML-DRIVEN NEON PALETTE TOKENS
+       Default Theme: Neon Orange (#ff6a00) — configured via <body data-theme>
+       ========================================================================= */
+    :root {
+      --p-rgb: 255, 106, 0;
+      --b-rgb: 255, 170, 34;
+      --c-rgb: 255, 242, 214;
+      --d-rgb: 112, 28, 0;
+      --font-display: 'Orbitron', 'Space Grotesk', 'Eurostile', 'Segoe UI', system-ui, -apple-system, sans-serif;
+      --font-mono: 'Share Tech Mono', 'JetBrains Mono', 'Fira Code', ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #030408;
+      color: #f3f4f6;
+      font-family: var(--font-display);
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: manipulation;
+    }
+
+    /* Full-screen high-DPI holographic canvas */
+    #aiCanvas {
+      position: fixed;
+      inset: 0;
+      display: block;
+      width: 100%;
+      height: 100%;
+      background-color: #030408;
+      cursor: default;
+    }
+
+    #aiCanvas.interactive-core {
+      cursor: pointer;
+    }
+
+    /* =========================================================================
+       PROCESS MODE CHAT & CONTRACT LOG PANEL (VISIBLE ONLY IN PROCESS MODE)
+       ========================================================================= */
+    #processChatPanel {
+      position: fixed;
+      top: 16px;
+      right: 16px;
+      bottom: 94px;
+      width: min(390px, calc(100vw - 32px));
+      z-index: 25;
+      display: flex;
+      flex-direction: column;
+      border-radius: 16px;
+      background: linear-gradient(
+        165deg,
+        rgba(9, 12, 22, 0.80),
+        rgba(3, 5, 12, 0.92)
+      );
+      border: 1px solid rgba(var(--p-rgb), 0.34);
+      box-shadow:
+        0 18px 46px rgba(0, 0, 0, 0.82),
+        0 0 28px rgba(var(--p-rgb), 0.14),
+        inset 0 0 18px rgba(var(--p-rgb), 0.06);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      overflow: hidden;
+      opacity: 0;
+      transform: translateX(26px) scale(0.98);
+      pointer-events: none;
+      transition:
+        opacity 0.30s cubic-bezier(0.22, 1, 0.36, 1),
+        transform 0.30s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    #processChatPanel.panel-visible {
+      opacity: 1;
+      transform: translateX(0) scale(1);
+      pointer-events: auto;
+    }
+
+    .chat-panel-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 10px 12px;
+      border-bottom: 1px solid rgba(var(--p-rgb), 0.24);
+      background: rgba(var(--p-rgb), 0.06);
+    }
+
+    .chat-panel-title {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: rgb(var(--c-rgb));
+    }
+
+    .chat-panel-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: rgb(var(--p-rgb));
+      box-shadow: 0 0 10px rgba(var(--p-rgb), 0.9);
+    }
+
+    .chat-id-badge {
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: rgba(var(--p-rgb), 0.20);
+      border: 1px solid rgba(var(--b-rgb), 0.55);
+      color: rgb(var(--b-rgb));
+      font-size: 9.5px;
+      letter-spacing: 0.08em;
+    }
+
+    .chat-panel-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .panel-chip-btn {
+      appearance: none;
+      background: rgba(12, 15, 28, 0.78);
+      border: 1px solid rgba(var(--p-rgb), 0.28);
+      color: rgba(226, 232, 245, 0.78);
+      font-family: var(--font-mono);
+      font-size: 9.5px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      padding: 4px 8px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: all 0.18s ease;
+    }
+
+    .panel-chip-btn:hover {
+      border-color: rgba(var(--b-rgb), 0.75);
+      color: rgb(var(--c-rgb));
+    }
+
+    .panel-chip-btn.active {
+      background: rgba(var(--p-rgb), 0.26);
+      border-color: rgba(var(--c-rgb), 0.8);
+      color: rgb(var(--c-rgb));
+    }
+
+    #processChatLog {
+      flex: 1;
+      overflow-y: auto;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      user-select: text;
+      -webkit-user-select: text;
+    }
+
+    #processChatLog::-webkit-scrollbar {
+      width: 5px;
+    }
+
+    #processChatLog::-webkit-scrollbar-track {
+      background: transparent;
+    }
+
+    #processChatLog::-webkit-scrollbar-thumb {
+      background: rgba(var(--p-rgb), 0.34);
+      border-radius: 999px;
+    }
+
+    .chat-empty {
+      margin: auto;
+      text-align: center;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      letter-spacing: 0.08em;
+      color: rgba(203, 213, 225, 0.45);
+      padding: 16px;
+    }
+
+    .chat-item {
+      max-width: 92%;
+      padding: 9px 11px;
+      border-radius: 11px;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      line-height: 1.45;
+      word-break: break-word;
+    }
+
+    .chat-item.user {
+      align-self: flex-end;
+      background: rgba(var(--p-rgb), 0.16);
+      border: 1px solid rgba(var(--p-rgb), 0.38);
+      color: rgb(var(--c-rgb));
+    }
+
+    .chat-item.bot {
+      align-self: flex-start;
+      background: rgba(14, 18, 30, 0.86);
+      border: 1px solid rgba(var(--b-rgb), 0.28);
+      color: #edf2f7;
+    }
+
+    .chat-item.bot.is-error {
+      border-color: rgba(248, 81, 73, 0.65);
+      background: rgba(45, 14, 18, 0.72);
+    }
+
+    .chat-meta {
+      margin-top: 6px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+      font-size: 9.5px;
+      letter-spacing: 0.05em;
+      color: rgba(203, 213, 225, 0.66);
+    }
+
+    .meta-pill {
+      padding: 1px 6px;
+      border-radius: 4px;
+      background: rgba(4, 6, 14, 0.8);
+      border: 1px solid rgba(var(--p-rgb), 0.24);
+    }
+
+    .meta-pill.route-STANDARD,
+    .meta-pill.route-EMQX_MQTT {
+      color: #4ade80;
+      border-color: rgba(74, 222, 128, 0.45);
+    }
+
+    .meta-pill.route-XXX {
+      color: rgb(var(--b-rgb));
+      border-color: rgba(var(--p-rgb), 0.55);
+    }
+
+    .meta-pill.route-ERROR,
+    .meta-pill.route-EMQX_ERR,
+    .meta-pill.route-NETWORK_ERR,
+    .meta-pill.route-CONFIG_ERR {
+      color: #f87171;
+      border-color: rgba(248, 113, 113, 0.55);
+    }
+
+    .chat-raw-json {
+      display: none;
+      margin: 8px 0 0;
+      padding: 8px;
+      border-radius: 7px;
+      background: rgba(3, 4, 8, 0.92);
+      border: 1px solid rgba(var(--p-rgb), 0.22);
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      line-height: 1.4;
+      color: rgba(226, 232, 240, 0.88);
+      white-space: pre-wrap;
+      overflow-x: auto;
+    }
+
+    #processChatPanel.show-json .chat-raw-json {
+      display: block;
+    }
+
+    /* =========================================================================
+       FLOATING HOLOGRAPHIC COMMAND BAR & LIVE TRANSCRIPT / RESPONSE HUD
+       ========================================================================= */
+    .hud-bottom-stack {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 16px;
+      z-index: 20;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 9px;
+      padding: 0 14px;
+      pointer-events: none;
+      transition:
+        opacity 0.34s cubic-bezier(0.22, 1, 0.36, 1),
+        transform 0.34s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .hud-bottom-stack.dock-hidden {
+      opacity: 0;
+      transform: translateY(28px) scale(0.96);
+      pointer-events: none;
+    }
+
+    /* Translucent Ephemeral AI Response / Uplink Status Pill */
+    #responseBanner {
+      pointer-events: auto;
+      max-width: min(92vw, 700px);
+      padding: 9px 16px;
+      border-radius: 14px;
+      background: linear-gradient(
+        165deg,
+        rgba(10, 13, 24, 0.78),
+        rgba(4, 6, 14, 0.90)
+      );
+      border: 1px solid rgba(var(--p-rgb), 0.34);
+      box-shadow:
+        0 10px 30px rgba(0, 0, 0, 0.75),
+        0 0 22px rgba(var(--p-rgb), 0.16),
+        inset 0 0 12px rgba(var(--p-rgb), 0.06);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      font-family: var(--font-mono);
+      font-size: 12px;
+      line-height: 1.45;
+      letter-spacing: 0.04em;
+      color: rgb(var(--c-rgb));
+      text-align: center;
+      text-shadow: 0 0 10px rgba(var(--p-rgb), 0.45);
+      opacity: 0;
+      transform: translateY(10px) scale(0.97);
+      max-height: 0;
+      padding-top: 0;
+      padding-bottom: 0;
+      margin-bottom: -9px;
+      overflow: hidden;
+      transition: all 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    #responseBanner.banner-visible {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+      max-height: 140px;
+      padding-top: 9px;
+      padding-bottom: 9px;
+      margin-bottom: 0;
+    }
+
+    #responseBanner.banner-dead {
+      border-color: rgba(148, 163, 184, 0.36);
+      color: rgba(203, 213, 225, 0.86);
+      text-shadow: none;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.85);
+    }
+
+    /* Main Glassmorphic Voice & Command Console */
+    #commandDock {
+      pointer-events: auto;
+      width: min(94vw, 700px);
+      border-radius: 999px;
+      padding: 6px 8px 6px 8px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: linear-gradient(
+        165deg,
+        rgba(8, 11, 20, 0.78),
+        rgba(3, 5, 12, 0.90)
+      );
+      border: 1px solid rgba(var(--p-rgb), 0.32);
+      box-shadow:
+        0 14px 40px rgba(0, 0, 0, 0.84),
+        0 0 28px rgba(var(--p-rgb), 0.16),
+        inset 0 0 16px rgba(var(--p-rgb), 0.07);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      transition:
+        border-color 0.25s ease,
+        box-shadow 0.25s ease;
+    }
+
+    #commandDock.dock-listening {
+      border-color: rgba(var(--c-rgb), 0.82);
+      box-shadow:
+        0 14px 42px rgba(0, 0, 0, 0.84),
+        0 0 32px rgba(var(--p-rgb), 0.42),
+        inset 0 0 18px rgba(var(--b-rgb), 0.16);
+    }
+
+    #commandDock.dock-thinking {
+      border-color: rgba(var(--b-rgb), 0.72);
+      box-shadow:
+        0 14px 42px rgba(0, 0, 0, 0.84),
+        0 0 28px rgba(var(--p-rgb), 0.32),
+        inset 0 0 16px rgba(var(--p-rgb), 0.12);
+    }
+
+    #commandDock.dock-dead {
+      border-color: rgba(100, 116, 139, 0.34);
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.9);
+    }
+
+    /* Prominent Speak Pill Button (Mic + Label) */
+    #speakBtn {
+      position: relative;
+      appearance: none;
+      height: 40px;
+      padding: 0 14px 0 12px;
+      border-radius: 999px;
+      border: 1px solid rgba(var(--p-rgb), 0.50);
+      background: radial-gradient(
+        circle at 30% 30%,
+        rgba(var(--b-rgb), 0.30),
+        rgba(var(--p-rgb), 0.14) 70%,
+        rgba(10, 12, 22, 0.90) 100%
+      );
+      color: rgb(var(--c-rgb));
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.10em;
+      text-transform: uppercase;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      cursor: pointer;
+      white-space: nowrap;
+      flex-shrink: 0;
+      transition: all 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    #speakBtn:hover {
+      border-color: rgba(var(--c-rgb), 0.90);
+      box-shadow: 0 0 18px rgba(var(--p-rgb), 0.48);
+      transform: scale(1.03);
+    }
+
+    #speakBtn.mic-active {
+      background: linear-gradient(
+        135deg,
+        rgba(var(--p-rgb), 0.82),
+        rgba(var(--b-rgb), 0.52)
+      );
+      border-color: rgba(var(--c-rgb), 0.96);
+      color: #ffffff;
+      box-shadow:
+        0 0 22px rgba(var(--p-rgb), 0.85),
+        inset 0 0 10px rgba(255, 255, 255, 0.35);
+      animation: micPulse 1.35s ease-in-out infinite;
+    }
+
+    @keyframes micPulse {
+      0%, 100% {
+        box-shadow: 0 0 16px rgba(var(--p-rgb), 0.65), 0 0 0 0 rgba(var(--b-rgb), 0.52);
+      }
+      50% {
+        box-shadow: 0 0 26px rgba(var(--p-rgb), 0.95), 0 0 0 8px rgba(var(--b-rgb), 0);
+      }
+    }
+
+    /* Live Transcript / Prompt Text Input */
+    #commandInput {
+      flex: 1;
+      min-width: 0;
+      appearance: none;
+      background: transparent;
+      border: none;
+      outline: none;
+      color: rgb(var(--c-rgb));
+      font-family: var(--font-mono);
+      font-size: 13px;
+      letter-spacing: 0.05em;
+      padding: 8px 6px;
+      caret-color: rgb(var(--b-rgb));
+      user-select: text;
+      -webkit-user-select: text;
+    }
+
+    #commandInput::placeholder {
+      color: rgba(203, 213, 225, 0.46);
+      letter-spacing: 0.08em;
+      font-size: 11.5px;
+    }
+
+    /* Send / Enter Button */
+    #sendBtn {
+      appearance: none;
+      width: 36px;
+      height: 36px;
+      border-radius: 999px;
+      border: 1px solid rgba(var(--p-rgb), 0.30);
+      background: rgba(var(--p-rgb), 0.14);
+      color: rgb(var(--c-rgb));
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: all 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    #sendBtn:hover {
+      background: rgba(var(--p-rgb), 0.34);
+      border-color: rgba(var(--c-rgb), 0.85);
+      box-shadow: 0 0 16px rgba(var(--p-rgb), 0.45);
+    }
+
+    .v-divider {
+      width: 1px;
+      height: 22px;
+      background: linear-gradient(
+        180deg,
+        transparent,
+        rgba(var(--p-rgb), 0.38),
+        transparent
+      );
+      flex-shrink: 0;
+    }
+
+    /* Compact Clean / Process Mode Switch */
+    #modeToggleBtn {
+      appearance: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      background: rgba(12, 15, 28, 0.72);
+      border: 1px solid rgba(var(--p-rgb), 0.26);
+      color: rgba(226, 232, 245, 0.76);
+      font-family: var(--font-mono);
+      font-size: 9.5px;
+      font-weight: 600;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      padding: 7px 11px;
+      border-radius: 999px;
+      cursor: pointer;
+      white-space: nowrap;
+      flex-shrink: 0;
+      transition: all 0.2s ease;
+    }
+
+    #modeToggleBtn:hover {
+      border-color: rgba(var(--b-rgb), 0.7);
+      color: rgb(var(--c-rgb));
+      background: rgba(var(--p-rgb), 0.16);
+    }
+
+    #modeToggleBtn.mode-process {
+      background: linear-gradient(135deg, rgba(var(--p-rgb), 0.34), rgba(var(--b-rgb), 0.16));
+      border-color: rgba(var(--c-rgb), 0.82);
+      color: rgb(var(--c-rgb));
+      box-shadow: 0 0 14px rgba(var(--p-rgb), 0.38);
+    }
+
+    /* Responsive Mobile Adjustments */
+    @media (max-width: 640px) {
+      #processChatPanel {
+        top: 10px;
+        right: 10px;
+        left: 10px;
+        bottom: 84px;
+        width: auto;
+      }
+      .hud-bottom-stack {
+        bottom: 10px;
+        padding: 0 10px;
+      }
+      #commandDock {
+        padding: 5px 6px;
+        gap: 6px;
+      }
+      #speakBtn {
+        height: 36px;
+        padding: 0 10px 0 9px;
+        font-size: 10px;
+      }
+      #sendBtn {
+        width: 34px;
+        height: 34px;
+      }
+      #commandInput {
+        font-size: 12px;
+        padding: 6px 4px;
+      }
+      #modeToggleBtn {
+        font-size: 8.6px;
+        padding: 6px 8px;
+      }
+    }
+  </style>
+</head>
+<!-- =========================================================================
+     HTML-LEVEL CONFIGURATION:
+       data-theme        : neon_orange | arc_cyan | ultron_crimson | sovereign_gold
+                           neural_violet | matrix_emerald | arctic_white | solar_plasma
+       data-idle-timeout : Seconds of inactivity before transitioning to IDLE (e.g. 30)
+       data-api-url      : Django MQTT dispatch endpoint (/api/command/)
+       data-api-timeout  : API reachability timeout in ms before DEAD state
+       data-output-mode  : Default requested output mode (TEXT | BOTH | VOICE)
+       data-user         : User identifier sent in MQTT payload ("Sanjay")
+     ========================================================================= -->
+<body
+  data-theme="neon_orange"
+  data-idle-timeout="30"
+  data-api-url="/api/command/"
+  data-api-timeout="15000"
+  data-output-mode="TEXT"
+  data-user="Sanjay"
+>
+
+  <!-- FULL-SCREEN HIGH-DPI HOLOGRAPHIC SOLAR NEURAL-AURA CANVAS -->
+  <canvas id="aiCanvas" aria-label="J.A.R.V.I.S. Solar Neural-Aura Holographic AI Core"></canvas>
+
+  <!-- PROCESS MODE CHAT & CONTRACT LOG PANEL (SHOWN ONLY WHEN PROCESS MODE IS ON) -->
+  <aside id="processChatPanel" aria-label="Process Mode Chat Log">
+    <div class="chat-panel-header">
+      <div class="chat-panel-title">
+        <span class="chat-panel-dot"></span>
+        <span>AURA // MQTT</span>
+        <span id="chatIdBadge" class="chat-id-badge">CHAT #----</span>
+      </div>
+      <div class="chat-panel-actions">
+        <button type="button" id="toggleJsonBtn" class="panel-chip-btn" title="Show/Hide Raw Core JSON">JSON</button>
+        <button type="button" id="newChatBtn" class="panel-chip-btn" title="Generate New 4-Digit Chat ID">New ID</button>
+        <button type="button" id="clearChatBtn" class="panel-chip-btn" title="Clear Chat History">Clear</button>
+      </div>
+    </div>
+    <div id="processChatLog">
+      <div class="chat-empty">Click Speak or type a command. Payload dispatches to EMQX with a 4-digit Chat ID.</div>
+    </div>
+  </aside>
+
+  <!-- ULTRA-MINIMAL FLOATING VOICE / TRANSCRIPT / API COMMAND HUD (TOGGLE WITH 'H') -->
+  <div id="hudBottomStack" class="hud-bottom-stack">
+    <div id="responseBanner" role="status" aria-live="polite"></div>
+
+    <div id="commandDock" role="region" aria-label="J.A.R.V.I.S. Voice and Command Interface">
+      <!-- Speak Trigger: Listens on Mic, transcribes live, and sends to Django on completion -->
+      <button type="button" id="speakBtn" title="Click Speak to listen via Microphone and send to Aura" aria-label="Speak Command via Microphone">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"></path>
+          <path d="M19 10v2a7 7 0 0 1-14 0v-2"></path>
+          <line x1="12" y1="19" x2="12" y2="22"></line>
+        </svg>
+        <span id="speakBtnLabel">Speak</span>
+      </button>
+
+      <!-- Live Writing / Speech Transcript Display & Input -->
+      <input
+        id="commandInput"
+        type="text"
+        autocomplete="off"
+        spellcheck="false"
+        placeholder="Click Speak to talk or type here — press Enter to send..."
+        aria-label="Live Voice Transcript and Command Input"
+      />
+
+      <!-- Enter / Transmit Trigger -->
+      <button type="button" id="sendBtn" title="Transmit to Django / EMQX (Enter)" aria-label="Send Command">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <line x1="22" y1="2" x2="11" y2="13"></line>
+          <polygon points="22 2 15 22 11 13 2 9 22 2"></polygon>
+        </svg>
+      </button>
+
+      <div class="v-divider" aria-hidden="true"></div>
+
+      <!-- Clean / Process Mode Switch -->
+      <button type="button" id="modeToggleBtn" title="Toggle Clean / Process Mode & Chat Log (M)">Clean</button>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      // --------------------------------------------------------------------------
+      // READ HTML-DEFINED CONFIGURATION FROM <body data-*>
+      // --------------------------------------------------------------------------
+      const bodyDataset = document.body.dataset || {};
+      const HTML_CONFIG = {
+        theme: (bodyDataset.theme || 'neon_orange').trim().toLowerCase(),
+        idleTimeoutSec: Math.max(5, parseFloat(bodyDataset.idleTimeout) || 30),
+        apiUrl: (bodyDataset.apiUrl || '/api/command/').trim(),
+        apiTimeoutMs: Math.max(1000, parseInt(bodyDataset.apiTimeout, 10) || 15000),
+        outputMode: (bodyDataset.outputMode || 'TEXT').trim().toUpperCase(),
+        user: (bodyDataset.user || 'Sanjay').trim()
+      };
+
+      // --------------------------------------------------------------------------
+      // DOM REFERENCES
+      // --------------------------------------------------------------------------
+      const canvas = document.getElementById('aiCanvas');
+      const ctx = canvas.getContext('2d', { alpha: false });
+      const hudBottomStack = document.getElementById('hudBottomStack');
+      const commandDock = document.getElementById('commandDock');
+      const responseBanner = document.getElementById('responseBanner');
+      const speakBtn = document.getElementById('speakBtn');
+      const speakBtnLabel = document.getElementById('speakBtnLabel');
+      const commandInput = document.getElementById('commandInput');
+      const sendBtn = document.getElementById('sendBtn');
+      const modeToggleBtn = document.getElementById('modeToggleBtn');
+      const processChatPanel = document.getElementById('processChatPanel');
+      const processChatLog = document.getElementById('processChatLog');
+      const chatIdBadge = document.getElementById('chatIdBadge');
+      const toggleJsonBtn = document.getElementById('toggleJsonBtn');
+      const newChatBtn = document.getElementById('newChatBtn');
+      const clearChatBtn = document.getElementById('clearChatBtn');
+
+      // --------------------------------------------------------------------------
+      // CSRF COOKIE HELPER FOR DJANGO POST REQUESTS
+      // --------------------------------------------------------------------------
+      function getCookie(name) {
+        if (!document.cookie) return '';
+        const cookies = document.cookie.split(';');
+        for (let i = 0; i < cookies.length; i++) {
+          const cookie = cookies[i].trim();
+          if (cookie.startsWith(name + '=')) {
+            return decodeURIComponent(cookie.substring(name.length + 1));
+          }
+        }
+        return '';
+      }
+
+      // --------------------------------------------------------------------------
+      // MATH & COLOR UTILITIES
+      // --------------------------------------------------------------------------
+      function lerp(a, b, t) {
+        return a + (b - a) * t;
+      }
+
+      function clamp(val, min, max) {
+        return Math.max(min, Math.min(max, val));
+      }
+
+      function smoothstep(edge0, edge1, x) {
+        const t = clamp((x - edge0) / (edge1 - edge0), 0, 1);
+        return t * t * (3 - 2 * t);
+      }
+
+      function hexToRgb(hex) {
+        const clean = hex.replace('#', '');
+        const num = parseInt(clean, 16);
+        return {
+          r: (num >> 16) & 255,
+          g: (num >> 8) & 255,
+          b: num & 255
+        };
+      }
+
+      function lerpRgb(curObj, targetObj, t) {
+        curObj.r = lerp(curObj.r, targetObj.r, t);
+        curObj.g = lerp(curObj.g, targetObj.g, t);
+        curObj.b = lerp(curObj.b, targetObj.b, t);
+      }
+
+      function angularDiff(a, b) {
+        let d = (a - b) % (Math.PI * 2);
+        if (d > Math.PI) d -= Math.PI * 2;
+        if (d < -Math.PI) d += Math.PI * 2;
+        return Math.abs(d);
+      }
+
+      // --------------------------------------------------------------------------
+      // HTML-DEFINED NEON COLOR PALETTES
+      // --------------------------------------------------------------------------
+      const PALETTES = [
+        {
+          id: 'neon_orange', name: 'Neon Orange',
+          primary: hexToRgb('#ff6a00'), bright: hexToRgb('#ffaa22'),
+          core: hexToRgb('#fff2d6'), deep: hexToRgb('#701c00')
+        },
+        {
+          id: 'arc_cyan', name: 'Arc Cyan',
+          primary: hexToRgb('#00d8ff'), bright: hexToRgb('#66f0ff'),
+          core: hexToRgb('#e8fcff'), deep: hexToRgb('#003b66')
+        },
+        {
+          id: 'ultron_crimson', name: 'Ultron Crimson',
+          primary: hexToRgb('#ff1e42'), bright: hexToRgb('#ff667a'),
+          core: hexToRgb('#ffe8ec'), deep: hexToRgb('#630014')
+        },
+        {
+          id: 'sovereign_gold', name: 'Sovereign Gold',
+          primary: hexToRgb('#ffb700'), bright: hexToRgb('#ffe066'),
+          core: hexToRgb('#fffbe0'), deep: hexToRgb('#664000')
+        },
+        {
+          id: 'neural_violet', name: 'Neural Violet',
+          primary: hexToRgb('#9d4edd'), bright: hexToRgb('#d28cff'),
+          core: hexToRgb('#f5e6ff'), deep: hexToRgb('#380070')
+        },
+        {
+          id: 'matrix_emerald', name: 'Matrix Emerald',
+          primary: hexToRgb('#00e676'), bright: hexToRgb('#69f0ae'),
+          core: hexToRgb('#e6fff2'), deep: hexToRgb('#004d28')
+        },
+        {
+          id: 'arctic_white', name: 'Arctic White',
+          primary: hexToRgb('#c8e2ff'), bright: hexToRgb('#eef7ff'),
+          core: hexToRgb('#ffffff'), deep: hexToRgb('#3a5575')
+        },
+        {
+          id: 'solar_plasma', name: 'Solar Plasma',
+          primary: hexToRgb('#ff2e7e'), bright: hexToRgb('#ff8a3d'),
+          core: hexToRgb('#fff6d6'), deep: hexToRgb('#6e0c3a')
+        }
+      ];
+
+      let activePaletteIndex = Math.max(0, PALETTES.findIndex((p) => p.id === HTML_CONFIG.theme));
+      const liveColor = {
+        primary: { ...PALETTES[activePaletteIndex].primary },
+        bright: { ...PALETTES[activePaletteIndex].bright },
+        core: { ...PALETTES[activePaletteIndex].core },
+        deep: { ...PALETTES[activePaletteIndex].deep }
+      };
+
+      const DEAD_METAL = { r: 46, g: 52, b: 66 };
+      const DEAD_WIRE = { r: 68, g: 76, b: 94 };
+
+      function rgba(col, alpha, muteFactor = 0) {
+        const a = clamp(alpha, 0, 1);
+        if (muteFactor <= 0.001) {
+          return `rgba(${Math.round(col.r)},${Math.round(col.g)},${Math.round(col.b)},${a.toFixed(3)})`;
+        }
+        const r = Math.round(lerp(col.r, liveColor.deep.r * 1.18, muteFactor * 0.56));
+        const g = Math.round(lerp(col.g, liveColor.deep.g * 1.18, muteFactor * 0.56));
+        const b = Math.round(lerp(col.b, liveColor.deep.b * 1.18, muteFactor * 0.56));
+        return `rgba(${clamp(r, 0, 255)},${clamp(g, 0, 255)},${clamp(b, 0, 255)},${a.toFixed(3)})`;
+      }
+
+      function syncDockCssVariables() {
+        const root = document.documentElement.style;
+        root.setProperty('--p-rgb', `${Math.round(liveColor.primary.r)}, ${Math.round(liveColor.primary.g)}, ${Math.round(liveColor.primary.b)}`);
+        root.setProperty('--b-rgb', `${Math.round(liveColor.bright.r)}, ${Math.round(liveColor.bright.g)}, ${Math.round(liveColor.bright.b)}`);
+        root.setProperty('--c-rgb', `${Math.round(liveColor.core.r)}, ${Math.round(liveColor.core.g)}, ${Math.round(liveColor.core.b)}`);
+        root.setProperty('--d-rgb', `${Math.round(liveColor.deep.r)}, ${Math.round(liveColor.deep.g)}, ${Math.round(liveColor.deep.b)}`);
+      }
+
+      // --------------------------------------------------------------------------
+      // DISPLAY MODE: CLEAN MODE vs PROCESS MODE (TELEMETRY + CHAT LOG)
+      // --------------------------------------------------------------------------
+      let displayMode = 'clean';
+      let modeBlend = 0.0;
+
+      const customWingData = {
+        left: { header: 'SOLAR // ORRERY', statusOverride: null, metrics: null },
+        right: { header: 'UPLINK // MQTT', statusOverride: null, metrics: null }
+      };
+
+      // --------------------------------------------------------------------------
+      // 8 BEHAVIORAL EMOTE PROFILES
+      // --------------------------------------------------------------------------
+      const STATE_KEYS = [
+        'idle', 'normal', 'listening', 'speaking',
+        'think_med', 'think_hard', 'wake', 'dead'
+      ];
+
+      const STATE_DISPLAY_LABELS = {
+        idle: 'STANDBY',
+        normal: 'NOMINAL',
+        listening: 'LISTENING',
+        speaking: 'VOCAL_OUT',
+        think_med: 'THINK_MED',
+        think_hard: 'OVERDRIVE',
+        wake: 'IGNITION',
+        dead: 'OFFLINE'
+      };
+
+      const STATE_PROFILES = {
+        idle: {
+          speedMult: 0.16, luminance: 0.34, muteFactor: 0.76,
+          corePulseAmp: 0.014, corePulseFreq: 0.65, synapseRate: 0.14,
+          arcTightness: 1.015, outerBreathAmp: 0.005, outerSwayAmp: 0.04,
+          scanSpeed: 0.12, listeningMode: 0.0, speakingMode: 0.0,
+          thinkMedMode: 0.0, thinkHardMode: 0.0, vibrationAmp: 0.0, particleRatio: 0.34
+        },
+        normal: {
+          speedMult: 0.95, luminance: 1.0, muteFactor: 0.0,
+          corePulseAmp: 0.028, corePulseFreq: 1.65, synapseRate: 0.48,
+          arcTightness: 1.0, outerBreathAmp: 0.012, outerSwayAmp: 0.12,
+          scanSpeed: 0.44, listeningMode: 0.0, speakingMode: 0.0,
+          thinkMedMode: 0.0, thinkHardMode: 0.0, vibrationAmp: 0.0, particleRatio: 1.0
+        },
+        listening: {
+          speedMult: 1.18, luminance: 1.12, muteFactor: 0.0,
+          corePulseAmp: 0.024, corePulseFreq: 2.9, synapseRate: 0.62,
+          arcTightness: 0.965, outerBreathAmp: 0.016, outerSwayAmp: 0.07,
+          scanSpeed: 0.74, listeningMode: 1.0, speakingMode: 0.0,
+          thinkMedMode: 0.0, thinkHardMode: 0.0, vibrationAmp: 0.0, particleRatio: 1.0
+        },
+        speaking: {
+          speedMult: 1.38, luminance: 1.18, muteFactor: 0.0,
+          corePulseAmp: 0.024, corePulseFreq: 3.5, synapseRate: 0.76,
+          arcTightness: 1.008, outerBreathAmp: 0.02, outerSwayAmp: 0.11,
+          scanSpeed: 0.88, listeningMode: 0.0, speakingMode: 1.0,
+          thinkMedMode: 0.0, thinkHardMode: 0.0, vibrationAmp: 0.0, particleRatio: 1.0
+        },
+        think_med: {
+          speedMult: 1.65, luminance: 1.16, muteFactor: 0.0,
+          corePulseAmp: 0.018, corePulseFreq: 2.0, synapseRate: 0.84,
+          arcTightness: 0.992, outerBreathAmp: 0.022, outerSwayAmp: 0.16,
+          scanSpeed: 1.06, listeningMode: 0.0, speakingMode: 0.0,
+          thinkMedMode: 1.0, thinkHardMode: 0.0, vibrationAmp: 0.0, particleRatio: 1.0
+        },
+        think_hard: {
+          speedMult: 3.65, luminance: 1.38, muteFactor: 0.0,
+          corePulseAmp: 0.048, corePulseFreq: 8.8, synapseRate: 1.0,
+          arcTightness: 0.972, outerBreathAmp: 0.024, outerSwayAmp: 0.30,
+          scanSpeed: 2.5, listeningMode: 0.0, speakingMode: 0.0,
+          thinkMedMode: 0.0, thinkHardMode: 1.0, vibrationAmp: 1.0, particleRatio: 1.0
+        },
+        dead: {
+          speedMult: 0.0, luminance: 0.0, muteFactor: 1.0,
+          corePulseAmp: 0.0, corePulseFreq: 0.0, synapseRate: 0.0,
+          arcTightness: 1.02, outerBreathAmp: 0.0, outerSwayAmp: 0.0,
+          scanSpeed: 0.0, listeningMode: 0.0, speakingMode: 0.0,
+          thinkMedMode: 0.0, thinkHardMode: 0.0, vibrationAmp: 0.0, particleRatio: 0.0
+        }
+      };
+
+      // --------------------------------------------------------------------------
+      // GLOBAL VIEWPORT, IDLE TIMER, CORE SESSION, API & SPEECH STATE
+      // --------------------------------------------------------------------------
+      let width = 0, height = 0, dpr = 1;
+      let cx = 0, cy = 0, baseRadius = 220;
+      let dockVisible = true;
+
+      let currentStateKey = 'normal';
+      const cur = { ...STATE_PROFILES.normal };
+
+      let idleElapsed = 0;
+
+      // Core Pipeline Session & Telemetry State (carries 4-digit chat_id & instance_id)
+      const apiState = {
+        inFlight: false,
+        status: 'READY',
+        lastLatencyMs: 0,
+        lastRoute: '--',
+        lastRequestId: '----',
+        lastInstanceId: null,
+        chatId: null,
+        sessionId: null,
+        repromptActive: false,
+        abortController: null,
+        speakTimer: 0,
+        bannerTimer: 0
+      };
+
+      // Voice Recognition (Web Speech API) State
+      const voiceState = {
+        supported: Boolean(window.SpeechRecognition || window.webkitSpeechRecognition),
+        recognition: null,
+        active: false,
+        finalTranscript: '',
+        capturedVoiceForDraft: false,
+        autoSendOnEnd: true
+      };
+
+      // Cinematic ~3.0-second multi-stage Wake / Reload Init sequence
+      const wakeSeq = {
+        active: false,
+        elapsed: 0,
+        duration: 3.0,
+        flashFired: false,
+        enterListeningAfter: false
+      };
+
+      const pointer = {
+        normX: 0, normY: 0,
+        smoothX: 0, smoothY: 0,
+        overCore: false
+      };
+
+      let pulseImpulse = 0;
+      const shockwaves = [];
+      const inwardRipples = [];
+      let inwardRippleTimer = 0;
+      const vocalRipples = [];
+      let vocalRippleCooldown = 0;
+      const thinkRipples = [];
+      const lightningBolts = [];
+      let lightningTimer = 0;
+
+      let deadFlicker = 0;
+      let nextDeadFlicker = 2.4;
+
+      const LAG_LEN = 52;
+      const thinkLagBuf = new Float32Array(LAG_LEN);
+      const speakLagBuf = new Float32Array(LAG_LEN);
+      let lagHead = 0;
+
+      let speechEnv = 0;
+      let prevSpeechEnv = 0;
+      let speechBurstTimer = 0;
+      let speechInPhrase = true;
+      let speechTarget = 0.72;
+
+      let thinkPulseValue = 0;
+      let prevThinkPulseValue = 0;
+
+      const outerArcState = {
+        baseAngle: -Math.PI * 0.5,
+        currentAngle: -Math.PI * 0.5,
+        arcSpan: (194 * Math.PI) / 180,
+        radiusFactor: 0.895,
+        scanPhase: 0,
+        scanPhase2: 1.0,
+        radarAngle: -Math.PI * 0.5
+      };
+
+      const orreryState = {
+        lastSecInt: -1,
+        zenithFlare: 0,
+        circadianLabel: 'ZENITH',
+        solarAltitude: 0.5,
+        syzygyStrength: 0
+      };
+
+      let lastTime = 0;
+      let elapsedTime = 0;
+
+      // --------------------------------------------------------------------------
+      // PROCESS MODE CHAT PANEL & CHAT ID BADGE HELPERS
+      // --------------------------------------------------------------------------
+      function updateChatIdBadge() {
+        chatIdBadge.textContent = apiState.chatId ? `CHAT #${apiState.chatId}` : 'CHAT #----';
+      }
+
+      function syncProcessChatVisibility() {
+        const shouldShow = displayMode === 'process' && dockVisible;
+        processChatPanel.classList.toggle('panel-visible', shouldShow);
+      }
+
+      function clearEmptyPlaceholder() {
+        const emptyEl = processChatLog.querySelector('.chat-empty');
+        if (emptyEl) emptyEl.remove();
+      }
+
+      function appendUserChat(message, modality, chatId) {
+        clearEmptyPlaceholder();
+        const item = document.createElement('div');
+        item.className = 'chat-item user';
+
+        const textEl = document.createElement('div');
+        textEl.textContent = message;
+        item.appendChild(textEl);
+
+        const meta = document.createElement('div');
+        meta.className = 'chat-meta';
+        const tags = [HTML_CONFIG.user.toUpperCase(), modality];
+        if (chatId) tags.push(`CHAT #${chatId}`);
+        tags.forEach((label) => {
+          const pill = document.createElement('span');
+          pill.className = 'meta-pill';
+          pill.textContent = label;
+          meta.appendChild(pill);
+        });
+        item.appendChild(meta);
+
+        processChatLog.appendChild(item);
+        processChatLog.scrollTop = processChatLog.scrollHeight;
+      }
+
+      function appendBotChat(coreData) {
+        clearEmptyPlaceholder();
+        const isError = coreData.status === 'ERROR' || coreData.route === 'ERROR';
+        const item = document.createElement('div');
+        item.className = isError ? 'chat-item bot is-error' : 'chat-item bot';
+
+        const textEl = document.createElement('div');
+        textEl.textContent = coreData.error
+          ? `${coreData.response} (${coreData.error})`
+          : coreData.response;
+        item.appendChild(textEl);
+
+        const meta = document.createElement('div');
+        meta.className = 'chat-meta';
+
+        const pills = [
+          { text: `CHAT #${coreData.chat_id || '----'}`, cls: 'route-XXX' },
+          { text: `ID:${coreData.request_id || '----'}` },
+          { text: coreData.route || 'UNKNOWN', cls: `route-${coreData.route || 'XXX'}` },
+          { text: coreData.status || 'SUCCESS', cls: isError ? 'route-ERROR' : '' },
+          { text: `${coreData.time_sec !== undefined ? coreData.time_sec : 0}s` }
+        ];
+
+        pills.forEach(({ text, cls }) => {
+          const pill = document.createElement('span');
+          pill.className = cls ? `meta-pill ${cls}` : 'meta-pill';
+          pill.textContent = text;
+          meta.appendChild(pill);
+        });
+        item.appendChild(meta);
+
+        const pre = document.createElement('pre');
+        pre.className = 'chat-raw-json';
+        pre.textContent = JSON.stringify(coreData.mqtt_payload || coreData, null, 2);
+        item.appendChild(pre);
+
+        processChatLog.appendChild(item);
+        processChatLog.scrollTop = processChatLog.scrollHeight;
+      }
+
+      toggleJsonBtn.addEventListener('click', () => {
+        resetIdleTimer();
+        const active = processChatPanel.classList.toggle('show-json');
+        toggleJsonBtn.classList.toggle('active', active);
+      });
+
+      newChatBtn.addEventListener('click', () => {
+        resetIdleTimer();
+        apiState.chatId = null;
+        apiState.sessionId = null;
+        updateChatIdBadge();
+        showBanner('New chat session initialized — next command will generate a fresh 4-digit Chat ID.', 4.5, false);
+      });
+
+      clearChatBtn.addEventListener('click', () => {
+        resetIdleTimer();
+        processChatLog.innerHTML =
+          '<div class="chat-empty">Chat log cleared. Ready for next command.</div>';
+      });
+
+      // --------------------------------------------------------------------------
+      // BROWSER SPEECH SYNTHESIS (WEB "BOTH" / "VOICE" OUTPUT)
+      // --------------------------------------------------------------------------
+      function stopSpeechOutput() {
+        if ('speechSynthesis' in window) {
+          try {
+            window.speechSynthesis.cancel();
+          } catch (_) {}
+        }
+      }
+
+      function speakReply(text, fallbackDurationSec) {
+        if (!('speechSynthesis' in window) || !text) {
+          apiState.speakTimer = fallbackDurationSec;
+          return;
+        }
+        try {
+          window.speechSynthesis.cancel();
+          const utterance = new SpeechSynthesisUtterance(text);
+          utterance.rate = 1.0;
+
+          apiState.speakTimer = Math.max(fallbackDurationSec, 12.0);
+
+          utterance.onend = () => {
+            if (currentStateKey === 'speaking') {
+              apiState.speakTimer = 0;
+              setState('normal');
+            }
+          };
+          utterance.onerror = () => {
+            apiState.speakTimer = fallbackDurationSec;
+          };
+
+          window.speechSynthesis.speak(utterance);
+        } catch (_) {
+          apiState.speakTimer = fallbackDurationSec;
+        }
+      }
+
+      // --------------------------------------------------------------------------
+      // 64 DRIFTING DEEP-SPACE STARFIELD PARTICLES
+      // --------------------------------------------------------------------------
+      const AMBIENT_COUNT = 64;
+      const ambientParticles = [];
+      for (let i = 0; i < AMBIENT_COUNT; i++) {
+        ambientParticles.push({
+          angle: Math.random() * Math.PI * 2,
+          distFactor: 0.36 + Math.random() * 1.05,
+          speed: (Math.random() - 0.5) * 0.06,
+          size: 0.75 + Math.random() * 1.45,
+          alpha: 0.16 + Math.random() * 0.36,
+          twinklePhase: Math.random() * Math.PI * 2
+        });
+      }
+
+      // ==========================================================================
+      // ENLARGED CENTRAL NEURAL SUN: 136-NODE 3D FIBONACCI SYNAPTIC MIND CLOUD
+      // ==========================================================================
+      const NEURAL_COUNT = 136;
+      const neuralNodes = [];
+      const neuralEdges = [];
+      const neuralAdj = [];
+      const neuralImpulses = [];
+      let neuralRotY = 0;
+      let neuralRotX = 0.24;
+
+      (function buildNeuralSun() {
+        const goldenAngle = Math.PI * (3 - Math.sqrt(5));
+        for (let i = 0; i < NEURAL_COUNT; i++) {
+          const y = 1 - ((i + 0.5) / NEURAL_COUNT) * 2;
+          const rY = Math.sqrt(Math.max(0, 1 - y * y));
+          const theta = goldenAngle * i;
+          const radialShell =
+            i % 5 === 0 ? 0.38 + (i % 4) * 0.055 :
+            i % 3 === 0 ? 0.64 + (i % 6) * 0.04 :
+            0.84 + (i % 5) * 0.032;
+
+          neuralNodes.push({
+            id: i,
+            ux: Math.cos(theta) * rY * radialShell,
+            uy: y * radialShell,
+            uz: Math.sin(theta) * rY * radialShell,
+            size: 1.55 + Math.random() * 1.55,
+            phase: Math.random() * Math.PI * 2,
+            excite: 0,
+            px: 0, py: 0, pz: 0, pScale: 1
+          });
+          neuralAdj.push([]);
+        }
+
+        const edgeSet = new Set();
+        for (let i = 0; i < NEURAL_COUNT; i++) {
+          const na = neuralNodes[i];
+          const cands = [];
+          for (let j = i + 1; j < NEURAL_COUNT; j++) {
+            const nb = neuralNodes[j];
+            const dx = na.ux - nb.ux, dy = na.uy - nb.uy, dz = na.uz - nb.uz;
+            const d = Math.sqrt(dx * dx + dy * dy + dz * dz);
+            if (d < 0.42) cands.push({ j, d });
+          }
+          cands.sort((a, b) => a.d - b.d);
+          const maxLinks = Math.min(4, cands.length);
+          for (let k = 0; k < maxLinks; k++) {
+            const j = cands[k].j;
+            const key = (i << 9) | j;
+            if (!edgeSet.has(key) && neuralAdj[i].length < 5 && neuralAdj[j].length < 5) {
+              edgeSet.add(key);
+              neuralEdges.push({ a: i, b: j });
+              neuralAdj[i].push(j);
+              neuralAdj[j].push(i);
+            }
+          }
+        }
+
+        for (let i = 0; i < 28; i++) {
+          const from = Math.floor(Math.random() * NEURAL_COUNT);
+          const nbrs = neuralAdj[from];
+          if (nbrs.length > 0) {
+            neuralImpulses.push({
+              from,
+              to: nbrs[Math.floor(Math.random() * nbrs.length)],
+              t: Math.random(),
+              speed: 1.2 + Math.random() * 1.35,
+              hopsLeft: 2 + Math.floor(Math.random() * 2)
+            });
+          }
+        }
+      })();
+
+      // ==========================================================================
+      // 9 COUNTER-ROTATING CONCENTRIC AURA CORE RINGS
+      // ==========================================================================
+      const auraRings = [
+        {
+          radiusFactor: 0.372, angle: 0.2, speed: 0.54, direction: 1,
+          thickness: 2.0, opacity: 0.88, role: 'core', glowRole: 'primary',
+          type: 'segments',
+          segments: [
+            { start: 0.0, len: 1.15 }, { start: 1.75, len: 0.85 },
+            { start: 3.15, len: 1.4 }, { start: 5.0, len: 0.85 }
+          ]
+        },
+        {
+          radiusFactor: 0.422, angle: 1.1, speed: 0.34, direction: -1,
+          thickness: 1.15, opacity: 0.62, role: 'bright', glowRole: 'primary',
+          type: 'dashed', dashCount: 52, dashRatio: 0.44
+        },
+        {
+          radiusFactor: 0.468, angle: 2.35, speed: 0.42, direction: 1,
+          thickness: 4.1, opacity: 0.92, role: 'primary', glowRole: 'primary',
+          type: 'heavySegments',
+          segments: [
+            { start: 0.18, len: 1.62 }, { start: 2.48, len: 1.12 }, { start: 4.18, len: 1.52 }
+          ]
+        },
+        {
+          radiusFactor: 0.514, angle: 0.72, speed: 0.26, direction: -1,
+          thickness: 1.15, opacity: 0.68, role: 'bright', glowRole: 'primary',
+          type: 'microTicks', tickCount: 96
+        },
+        {
+          radiusFactor: 0.556, angle: 0.0, speed: 0.15, direction: 1,
+          thickness: 1.9, opacity: 0.86, role: 'bright', glowRole: 'primary',
+          type: 'equalizer', tickCount: 72
+        },
+        {
+          radiusFactor: 0.635, angle: 3.75, speed: 0.30, direction: -1,
+          thickness: 3.3, opacity: 0.82, role: 'bright', glowRole: 'primary',
+          type: 'taperedCrescents',
+          crescents: [
+            { start: 0.25, len: 1.75 }, { start: 2.85, len: 1.45 }, { start: 4.8, len: 1.0 }
+          ]
+        },
+        {
+          radiusFactor: 0.685, angle: 1.88, speed: 0.48, direction: 1,
+          thickness: 1.4, opacity: 0.72, role: 'core', glowRole: 'primary',
+          type: 'orbitalRail',
+          segments: [
+            { start: 0.0, len: 2.05 }, { start: 2.55, len: 1.25 }, { start: 4.3, len: 1.5 }
+          ],
+          packets: 5
+        },
+        {
+          radiusFactor: 0.742, angle: 5.05, speed: 0.20, direction: -1,
+          thickness: 2.8, opacity: 0.78, role: 'primary', glowRole: 'primary',
+          type: 'nodeSegments',
+          segments: [
+            { start: 0.2, len: 1.38 }, { start: 2.15, len: 1.72 }, { start: 4.48, len: 1.12 }
+          ]
+        },
+        {
+          radiusFactor: 0.824, angle: 0.42, speed: 0.11, direction: 1,
+          thickness: 1.1, opacity: 0.48, role: 'bright', glowRole: 'primary',
+          type: 'dashed', dashCount: 104, dashRatio: 0.25
+        }
+      ];
+
+      // --------------------------------------------------------------------------
+      // MULTI-PASS ADDITIVE NEON ARC & TAPERED CRESCENT HELPERS
+      // --------------------------------------------------------------------------
+      function drawNeonArc(x, y, radius, startA, endA, lineWidth, coreCol, glowCol, alpha, glowScale = 1, lumOverride = null) {
+        if (radius <= 0.5 || alpha <= 0.004) return;
+        const lum = lumOverride !== null ? lumOverride : cur.luminance;
+
+        ctx.save();
+        ctx.lineCap = 'round';
+
+        if (lum < 0.06) {
+          ctx.globalCompositeOperation = 'source-over';
+          ctx.beginPath();
+          ctx.arc(x, y, radius, startA, endA);
+          ctx.strokeStyle = rgba(DEAD_METAL, Math.min(0.75, alpha * 0.85));
+          ctx.lineWidth = Math.max(1, lineWidth * 0.85);
+          ctx.stroke();
+          ctx.restore();
+          return;
+        }
+
+        ctx.globalCompositeOperation = 'lighter';
+        const m = cur.muteFactor;
+
+        ctx.beginPath();
+        ctx.arc(x, y, radius, startA, endA);
+        ctx.strokeStyle = rgba(glowCol, alpha * 0.14 * glowScale * lum, m);
+        ctx.lineWidth = lineWidth * 3.8;
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.arc(x, y, radius, startA, endA);
+        ctx.strokeStyle = rgba(glowCol, alpha * 0.34 * glowScale * lum, m);
+        ctx.lineWidth = lineWidth * 1.9;
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.arc(x, y, radius, startA, endA);
+        ctx.strokeStyle = rgba(coreCol, alpha * Math.min(1.15, lum + 0.14), m * 0.82);
+        ctx.lineWidth = lineWidth;
+        ctx.stroke();
+
+        ctx.restore();
+      }
+
+      function drawTaperedCrescent(x, y, radius, startA, span, maxW, coreCol, glowCol, alpha, lum) {
+        if (radius <= 1 || alpha <= 0.005) return;
+        const steps = 26;
+        ctx.save();
+        ctx.globalCompositeOperation = lum > 0.06 ? 'lighter' : 'source-over';
+        ctx.beginPath();
+
+        for (let i = 0; i <= steps; i++) {
+          const f = i / steps;
+          const a = startA + f * span;
+          const w = Math.sin(f * Math.PI) * maxW * 0.5;
+          const px = x + Math.cos(a) * (radius + w);
+          const py = y + Math.sin(a) * (radius + w);
+          if (i === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        }
+        for (let i = steps; i >= 0; i--) {
+          const f = i / steps;
+          const a = startA + f * span;
+          const w = Math.sin(f * Math.PI) * maxW * 0.5;
+          ctx.lineTo(x + Math.cos(a) * (radius - w), y + Math.sin(a) * (radius - w));
+        }
+        ctx.closePath();
+
+        if (lum <= 0.06) {
+          ctx.fillStyle = rgba(DEAD_METAL, alpha * 0.5);
+          ctx.fill();
+        } else {
+          ctx.fillStyle = rgba(glowCol, alpha * 0.34 * Math.min(1.2, lum), cur.muteFactor);
+          ctx.fill();
+          ctx.strokeStyle = rgba(coreCol, alpha * 0.9 * Math.min(1.12, lum), cur.muteFactor * 0.68);
+          ctx.lineWidth = Math.max(0.85, maxW * 0.25);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      // --------------------------------------------------------------------------
+      // SIGNAL ENVELOPE & IDLE TIMEOUT ENGINE
+      // --------------------------------------------------------------------------
+      function resetIdleTimer() {
+        idleElapsed = 0;
+      }
+
+      function updateEnvelopes(dt, t) {
+        speechBurstTimer -= dt;
+        if (speechBurstTimer <= 0) {
+          if (speechInPhrase && Math.random() < 0.24) {
+            speechInPhrase = false;
+            speechBurstTimer = 0.2 + Math.random() * 0.32;
+            speechTarget = 0.05;
+          } else {
+            speechInPhrase = true;
+            speechBurstTimer = 0.09 + Math.random() * 0.16;
+            speechTarget = 0.42 + Math.random() * 0.58;
+          }
+        }
+        const syllableWave = speechInPhrase
+          ? (0.56 + 0.44 * Math.sin(t * 20.5 + Math.sin(t * 5.8) * 2.2))
+          : 0.12;
+        speechEnv = lerp(speechEnv, speechTarget * syllableWave, Math.min(1, dt * 15));
+
+        vocalRippleCooldown -= dt;
+        if (
+          cur.speakingMode > 0.35 &&
+          cur.luminance > 0.2 &&
+          speechEnv > 0.54 &&
+          prevSpeechEnv <= 0.54 &&
+          vocalRippleCooldown <= 0
+        ) {
+          vocalRippleCooldown = 0.18;
+          if (vocalRipples.length < 8) {
+            vocalRipples.push({
+              progress: 0,
+              speed: 0.76 + speechEnv * 0.38,
+              strength: 0.56 + speechEnv * 0.44,
+              thickness: 1.8 + speechEnv * 1.9
+            });
+          }
+        }
+        prevSpeechEnv = speechEnv;
+
+        const rawThinkWave = 0.5 + 0.5 * Math.sin(t * 2.4 - Math.PI * 0.5 + Math.sin(t * 1.2) * 0.24);
+        thinkPulseValue = Math.pow(rawThinkWave, 1.1);
+
+        if (
+          cur.thinkMedMode > 0.45 &&
+          cur.luminance > 0.2 &&
+          thinkPulseValue > 0.88 &&
+          prevThinkPulseValue <= 0.88 &&
+          thinkRipples.length < 5
+        ) {
+          thinkRipples.push({
+            progress: 0,
+            speed: 0.58,
+            alpha: 0.74,
+            thickness: 2.4
+          });
+        }
+        prevThinkPulseValue = thinkPulseValue;
+
+        if (currentStateKey === 'speaking' && apiState.speakTimer > 0) {
+          apiState.speakTimer -= dt;
+          if (apiState.speakTimer <= 0) {
+            apiState.speakTimer = 0;
+            setState('normal');
+          }
+        }
+
+        if (apiState.bannerTimer > 0 && currentStateKey !== 'dead' && !apiState.inFlight) {
+          apiState.bannerTimer -= dt;
+          if (apiState.bannerTimer <= 0) {
+            hideBanner();
+          }
+        }
+
+        if (
+          !wakeSeq.active &&
+          currentStateKey === 'normal' &&
+          !apiState.inFlight &&
+          !voiceState.active
+        ) {
+          idleElapsed += dt;
+          if (idleElapsed >= HTML_CONFIG.idleTimeoutSec) {
+            setState('idle');
+          }
+        } else if (currentStateKey !== 'idle') {
+          idleElapsed = 0;
+        }
+
+        orreryState.zenithFlare *= Math.pow(0.06, dt);
+        if (orreryState.zenithFlare < 0.005) orreryState.zenithFlare = 0;
+
+        lagHead = (lagHead + 1) % LAG_LEN;
+        speakLagBuf[lagHead] = speechEnv;
+        thinkLagBuf[lagHead] = thinkPulseValue;
+      }
+
+      function getLag(buf, framesBack) {
+        return buf[(lagHead - framesBack + LAG_LEN) % LAG_LEN];
+      }
+
+      function getListeningLevel(t) {
+        const burst = Math.max(0, Math.sin(t * 2.05) * Math.sin(t * 5.6 + 0.7));
+        return clamp(0.24 + 0.18 * Math.sin(t * 8.2) + burst * 0.56, 0.08, 0.96);
+      }
+
+      // --------------------------------------------------------------------------
+      // PROCEDURAL BRANCHING SYNAPTIC LIGHTNING ARCS (THINK HARD)
+      // --------------------------------------------------------------------------
+      function spawnLightningBolt(coreX, coreY, coreR) {
+        const inside = Math.random() < 0.45;
+        const startA = Math.random() * Math.PI * 2;
+        const endA = startA + (Math.random() - 0.5) * 1.4;
+        const r1 = inside ? coreR * (0.14 + Math.random() * 0.35) : coreR * 0.92;
+        const r2 = inside ? coreR * 0.96 : baseRadius * (0.44 + Math.random() * 0.36);
+
+        const x1 = coreX + Math.cos(startA) * r1;
+        const y1 = coreY + Math.sin(startA) * r1;
+        const x2 = coreX + Math.cos(endA) * r2;
+        const y2 = coreY + Math.sin(endA) * r2;
+
+        const segs = 7;
+        const pts = [{ x: x1, y: y1 }];
+        for (let i = 1; i < segs; i++) {
+          const f = i / segs;
+          const jitter = (inside ? coreR * 0.22 : baseRadius * 0.068) * (1 - Math.abs(f - 0.5));
+          pts.push({
+            x: lerp(x1, x2, f) + (Math.random() - 0.5) * jitter * 2,
+            y: lerp(y1, y2, f) + (Math.random() - 0.5) * jitter * 2
+          });
+        }
+        pts.push({ x: x2, y: y2 });
+
+        let branch = null;
+        if (Math.random() < 0.6) {
+          const forkIdx = 2 + Math.floor(Math.random() * 3);
+          const origin = pts[forkIdx];
+          const bAng = endA + (Math.random() > 0.5 ? 0.52 : -0.52);
+          const bLen = baseRadius * (0.08 + Math.random() * 0.12);
+          branch = [
+            origin,
+            {
+              x: origin.x + Math.cos(bAng) * bLen * 0.5 + (Math.random() - 0.5) * 10,
+              y: origin.y + Math.sin(bAng) * bLen * 0.5 + (Math.random() - 0.5) * 10
+            },
+            {
+              x: origin.x + Math.cos(bAng) * bLen,
+              y: origin.y + Math.sin(bAng) * bLen
+            }
+          ];
+        }
+
+        lightningBolts.push({
+          pts,
+          branch,
+          life: 0.08 + Math.random() * 0.13,
+          maxLife: 0.21
+        });
+      }
+
+      function renderLightningBolts(dt) {
+        if (lightningBolts.length === 0) return;
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+
+        for (let i = lightningBolts.length - 1; i >= 0; i--) {
+          const b = lightningBolts[i];
+          b.life -= dt;
+          if (b.life <= 0) {
+            lightningBolts.splice(i, 1);
+            continue;
+          }
+          const alpha = clamp(b.life / b.maxLife, 0, 1);
+
+          const drawChain = (points, wMult) => {
+            ctx.beginPath();
+            ctx.moveTo(points[0].x, points[0].y);
+            for (let k = 1; k < points.length; k++) ctx.lineTo(points[k].x, points[k].y);
+
+            ctx.strokeStyle = rgba(liveColor.primary, alpha * 0.46);
+            ctx.lineWidth = 4.6 * wMult;
+            ctx.stroke();
+
+            ctx.strokeStyle = rgba(liveColor.bright, alpha * 0.72);
+            ctx.lineWidth = 2.1 * wMult;
+            ctx.stroke();
+
+            ctx.strokeStyle = rgba(liveColor.core, alpha * 0.98);
+            ctx.lineWidth = 1.05 * wMult;
+            ctx.stroke();
+          };
+
+          drawChain(b.pts, 1.0);
+          if (b.branch) drawChain(b.branch, 0.65);
+        }
+        ctx.restore();
+      }
+
+      // --------------------------------------------------------------------------
+      // RESPONSIVE HIGH-DPI CANVAS RESIZING
+      // --------------------------------------------------------------------------
+      function resizeCanvas() {
+        try {
+          dpr = Math.min(window.devicePixelRatio || 1, 2);
+          width = window.innerWidth;
+          height = window.innerHeight;
+
+          canvas.width = Math.floor(width * dpr);
+          canvas.height = Math.floor(height * dpr);
+          canvas.style.width = width + 'px';
+          canvas.style.height = height + 'px';
+          ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+          cx = width * 0.5;
+          cy = height * (dockVisible ? (height < 640 ? 0.40 : 0.435) : 0.5);
+
+          const availH = dockVisible ? height - 130 : height - 24;
+          const horizBudget = (width - 28) * 0.46;
+          const vertBudget = Math.max(115, availH * 0.445);
+          baseRadius = clamp(Math.min(horizBudget, vertBudget), 98, 330);
+        } catch (err) {
+          console.error('Canvas resize error:', err);
+        }
+      }
+
+      // --------------------------------------------------------------------------
+      // STAGE 1: OBSIDIAN COSMIC VIGNETTE & CIRCADIAN STARFIELD
+      // --------------------------------------------------------------------------
+      function renderBackground(t, totalEnergy, lum) {
+        ctx.globalCompositeOperation = 'source-over';
+        ctx.fillStyle = '#030408';
+        ctx.fillRect(0, 0, width, height);
+
+        const solarWarmth = 0.85 + orreryState.solarAltitude * 0.30;
+        const glowR = baseRadius * (1.62 + totalEnergy * 0.24) * solarWarmth;
+        const bgGrad = ctx.createRadialGradient(cx, cy, baseRadius * 0.06, cx, cy, glowR);
+        const m = cur.muteFactor;
+        bgGrad.addColorStop(0, rgba(liveColor.primary, (0.19 + totalEnergy * 0.11) * lum * solarWarmth, m));
+        bgGrad.addColorStop(0.38, rgba(liveColor.deep, (0.22 + totalEnergy * 0.08) * lum, m));
+        bgGrad.addColorStop(0.78, rgba(liveColor.deep, 0.04 * lum, m));
+        bgGrad.addColorStop(1, 'rgba(3,4,8,0)');
+        ctx.fillStyle = bgGrad;
+        ctx.fillRect(0, 0, width, height);
+
+        if (lum > 0.05 && cur.particleRatio > 0.02) {
+          ctx.save();
+          ctx.globalCompositeOperation = 'lighter';
+          const nightBoost = 0.82 + (1 - orreryState.solarAltitude) * 0.38;
+          const count = Math.floor(AMBIENT_COUNT * clamp(cur.particleRatio, 0, 1));
+          for (let i = 0; i < count; i++) {
+            const p = ambientParticles[i];
+            const a = p.angle + t * p.speed * (0.24 + cur.speedMult * 0.55 + pulseImpulse * 2.0);
+            const r = baseRadius * p.distFactor;
+            const px = cx + Math.cos(a) * r + pointer.smoothX * 14 * p.distFactor;
+            const py = cy + Math.sin(a) * r + pointer.smoothY * 14 * p.distFactor;
+            const twinkle = 0.45 + 0.55 * Math.sin(t * 2.2 + p.twinklePhase);
+
+            ctx.fillStyle = rgba(
+              i % 4 === 0 ? liveColor.core : liveColor.bright,
+              p.alpha * twinkle * lum * nightBoost * (0.65 + totalEnergy * 0.4),
+              m
+            );
+            ctx.beginPath();
+            ctx.arc(px, py, p.size, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.restore();
+        }
+      }
+
+      function computeCoreMetrics(t, listeningLevel, lum, wakeCoreProgress) {
+        const baseBreath = Math.sin(t * cur.corePulseFreq) * cur.corePulseAmp;
+        const thinkScaleOffset = cur.thinkMedMode * ((thinkPulseValue * 0.28) - 0.10);
+        const speakScaleOffset = cur.speakingMode * ((speechEnv * 0.13) - 0.035);
+        const listenOffset = cur.listeningMode * listeningLevel * 0.028;
+        const flareOffset = orreryState.zenithFlare * 0.038;
+        const impulseOffset = pulseImpulse * 0.10;
+
+        let coreScale = 1.0 + baseBreath + thinkScaleOffset + speakScaleOffset + listenOffset + flareOffset + impulseOffset;
+        if (wakeSeq.active) {
+          coreScale = lerp(0.06, 1.0 + impulseOffset, wakeCoreProgress);
+        }
+
+        const coreR = Math.max(10, baseRadius * 0.305 * clamp(coreScale, 0.06, 1.24));
+        const vibX = cur.vibrationAmp > 0.05 ? (Math.random() - 0.5) * 2.3 * cur.vibrationAmp : 0;
+        const vibY = cur.vibrationAmp > 0.05 ? (Math.random() - 0.5) * 2.3 * cur.vibrationAmp : 0;
+        const coreX = cx + pointer.smoothX * (baseRadius * 0.024) * Math.min(1, lum) + vibX;
+        const coreY = cy + pointer.smoothY * (baseRadius * 0.024) * Math.min(1, lum) + vibY;
+
+        return { coreX, coreY, coreR, coreScale };
+      }
+
+      function updateOuterKinematics(t, dt) {
+        if (currentStateKey === 'think_hard') {
+          outerArcState.baseAngle += dt * 0.24;
+        } else if (currentStateKey === 'think_med') {
+          outerArcState.baseAngle += dt * 0.08;
+        } else if (currentStateKey !== 'dead') {
+          outerArcState.baseAngle = lerp(outerArcState.baseAngle, -Math.PI * 0.5, dt * 1.15);
+        }
+
+        const sway = Math.sin(t * 0.54) * cur.outerSwayAmp;
+        outerArcState.currentAngle = outerArcState.baseAngle + sway;
+
+        if (cur.luminance > 0.08) {
+          outerArcState.scanPhase = (outerArcState.scanPhase + dt * (cur.scanSpeed + pulseImpulse * 1.4)) % 2;
+          outerArcState.scanPhase2 = (outerArcState.scanPhase2 + dt * (cur.scanSpeed * 1.38 + 0.65)) % 2;
+        }
+      }
+
+      function computeOuterGeometry(t, wakeOuterProgress) {
+        const thinkLag = getLag(thinkLagBuf, 18) * cur.thinkMedMode;
+        const speakLag = getLag(speakLagBuf, 14) * cur.speakingMode;
+        const breath =
+          Math.sin(t * 1.12) * cur.outerBreathAmp +
+          pulseImpulse * 0.024 +
+          (thinkLag - 0.4) * 0.026 +
+          speakLag * 0.020;
+        const radius = baseRadius * outerArcState.radiusFactor * (1 + breath);
+        const halfSpan = outerArcState.arcSpan * 0.5 * wakeOuterProgress;
+        const startA = outerArcState.currentAngle - halfSpan;
+        const endA = outerArcState.currentAngle + halfSpan;
+        const vibX = cur.vibrationAmp > 0.05 ? (Math.random() - 0.5) * 1.8 * cur.vibrationAmp : 0;
+        const vibY = cur.vibrationAmp > 0.05 ? (Math.random() - 0.5) * 1.8 * cur.vibrationAmp : 0;
+        return { ox: cx + vibX, oy: cy + vibY, radius, halfSpan, startA, endA };
+      }
+
+      // ==========================================================================
+      // STAGE 2: ENLARGED NEURAL SUN
+      // ==========================================================================
+      function renderNeuralSun(t, dt, core, lum, dynBloom) {
+        const { coreX, coreY, coreR } = core;
+        const scaleRatio = baseRadius / 260;
+        const m = cur.muteFactor;
+        const isDead = lum < 0.06 && !wakeSeq.active;
+
+        neuralRotY += dt * 0.32 * (currentStateKey === 'dead' ? 0 : cur.speedMult * (1 + pulseImpulse * 2));
+        neuralRotX = 0.24 + Math.sin(t * 0.34) * 0.14;
+        const rx = neuralRotX + pointer.smoothY * 0.40;
+        const ry = neuralRotY + pointer.smoothX * 0.50;
+        const cX = Math.cos(rx), sX = Math.sin(rx);
+        const cY = Math.cos(ry), sY = Math.sin(ry);
+        const persp = 2.95;
+
+        const cloudR = coreR * 0.96;
+        const sortedNodes = [];
+        for (let i = 0; i < NEURAL_COUNT; i++) {
+          const n = neuralNodes[i];
+          n.excite *= Math.pow(0.06, dt);
+          if (n.excite < 0.004) n.excite = 0;
+
+          const breath = isDead ? 1 : 1 + Math.sin(t * 2.1 + n.phase) * 0.030;
+          const x1 = n.ux * breath * cY - n.uz * breath * sY;
+          const z1 = n.ux * breath * sY + n.uz * breath * cY;
+          const y2 = n.uy * breath * cX - z1 * sX;
+          const z2 = n.uy * breath * sX + z1 * cX;
+          const pScale = persp / (persp - z2 * 0.68);
+
+          n.px = coreX + x1 * cloudR * pScale;
+          n.py = coreY + y2 * cloudR * pScale;
+          n.pz = z2;
+          n.pScale = pScale;
+
+          if (!isDead && cur.thinkMedMode > 0.3) {
+            const band = Math.cos(y2 * 4.2 - t * 2.8);
+            if (band > 0.84) n.excite = Math.max(n.excite, cur.thinkMedMode * (band - 0.84) * 5.2);
+          }
+
+          sortedNodes.push(n);
+        }
+        sortedNodes.sort((a, b) => a.pz - b.pz);
+
+        ctx.save();
+        if (isDead) {
+          ctx.globalCompositeOperation = 'source-over';
+          const deadGrad = ctx.createRadialGradient(coreX, coreY, 0, coreX, coreY, coreR);
+          deadGrad.addColorStop(0, 'rgba(20,24,35,0.90)');
+          deadGrad.addColorStop(0.8, 'rgba(10,12,20,0.94)');
+          deadGrad.addColorStop(1, 'rgba(3,4,8,0)');
+          ctx.fillStyle = deadGrad;
+          ctx.beginPath();
+          ctx.arc(coreX, coreY, coreR, 0, Math.PI * 2);
+          ctx.fill();
+        } else {
+          ctx.globalCompositeOperation = 'lighter';
+          const cLum = Math.min(1.48, lum + dynBloom * 0.34 + orreryState.zenithFlare * 0.36 + orreryState.syzygyStrength * 0.28);
+          const coronaR = cloudR * (2.15 + pulseImpulse * 0.48 + dynBloom * 0.32 + orreryState.solarAltitude * 0.14);
+
+          const g = ctx.createRadialGradient(coreX, coreY, cloudR * 0.04, coreX, coreY, coronaR);
+          g.addColorStop(0, rgba(liveColor.core, clamp(0.54 * cLum, 0, 0.88), m * 0.42));
+          g.addColorStop(0.22, rgba(liveColor.bright, clamp(0.36 * cLum, 0, 0.72), m * 0.68));
+          g.addColorStop(0.48, rgba(liveColor.primary, clamp(0.22 * cLum, 0, 0.50), m));
+          g.addColorStop(0.76, rgba(liveColor.deep, clamp(0.11 * cLum, 0, 0.28), m));
+          g.addColorStop(1, rgba(liveColor.deep, 0));
+          ctx.fillStyle = g;
+          ctx.beginPath();
+          ctx.arc(coreX, coreY, coronaR, 0, Math.PI * 2);
+          ctx.fill();
+
+          const heartR = cloudR * (0.42 + 0.05 * Math.sin(t * 2.8));
+          const hGrad = ctx.createRadialGradient(coreX, coreY, 0, coreX, coreY, heartR);
+          hGrad.addColorStop(0, `rgba(255,255,255,${clamp(0.48 * cLum, 0, 0.76).toFixed(3)})`);
+          hGrad.addColorStop(0.42, rgba(liveColor.core, clamp(0.34 * cLum, 0, 0.64), m * 0.45));
+          hGrad.addColorStop(1, rgba(liveColor.primary, 0));
+          ctx.fillStyle = hGrad;
+          ctx.beginPath();
+          ctx.arc(coreX, coreY, heartR, 0, Math.PI * 2);
+          ctx.fill();
+
+          const promCount = 12;
+          for (let p = 0; p < promCount; p++) {
+            const pAng = t * 0.14 * (p % 2 === 0 ? 1 : -1) + (p / promCount) * Math.PI * 2;
+            const flareLen = coreR * (0.06 + 0.05 * Math.sin(t * 3.1 + p * 1.7) + orreryState.zenithFlare * 0.08);
+            const sx = coreX + Math.cos(pAng) * (coreR * 0.98);
+            const sy = coreY + Math.sin(pAng) * (coreR * 0.98);
+            const ex = coreX + Math.cos(pAng) * (coreR + flareLen);
+            const ey = coreY + Math.sin(pAng) * (coreR + flareLen);
+            const fg = ctx.createLinearGradient(sx, sy, ex, ey);
+            fg.addColorStop(0, rgba(liveColor.core, 0.42 * Math.min(1.15, lum), m * 0.5));
+            fg.addColorStop(1, rgba(liveColor.primary, 0));
+            ctx.strokeStyle = fg;
+            ctx.lineWidth = Math.max(1.4, 2.2 * scaleRatio);
+            ctx.beginPath();
+            ctx.moveTo(sx, sy);
+            ctx.lineTo(ex, ey);
+            ctx.stroke();
+          }
+        }
+        ctx.restore();
+
+        if (!isDead && lum > 0.08) {
+          const desired = Math.floor(clamp(
+            14 + cur.synapseRate * 42 + cur.thinkHardMode * 26 + speechEnv * cur.speakingMode * 18,
+            6, 78
+          ));
+          while (neuralImpulses.length < desired) {
+            const from = Math.floor(Math.random() * NEURAL_COUNT);
+            const nbrs = neuralAdj[from];
+            if (nbrs.length > 0) {
+              neuralImpulses.push({
+                from,
+                to: nbrs[Math.floor(Math.random() * nbrs.length)],
+                t: 0,
+                speed: (1.25 + Math.random() * 1.2) * (cur.thinkHardMode > 0.4 ? 1.85 : 1.0),
+                hopsLeft: 2 + Math.floor(Math.random() * 2)
+              });
+            } else {
+              break;
+            }
+          }
+
+          const impMult = 0.45 + cur.speedMult * 0.72 + cur.speakingMode * speechEnv * 0.9;
+          for (let i = neuralImpulses.length - 1; i >= 0; i--) {
+            const imp = neuralImpulses[i];
+            imp.t += dt * imp.speed * impMult;
+            if (imp.t >= 1) {
+              const arrived = imp.to;
+              neuralNodes[arrived].excite = 1.0;
+              if (imp.hopsLeft > 0 && neuralAdj[arrived].length > 0) {
+                const nbrs = neuralAdj[arrived];
+                imp.from = arrived;
+                imp.to = nbrs[Math.floor(Math.random() * nbrs.length)];
+                imp.t = 0;
+                imp.hopsLeft--;
+              } else {
+                neuralImpulses.splice(i, 1);
+              }
+            }
+          }
+        }
+
+        ctx.save();
+        ctx.globalCompositeOperation = isDead ? 'source-over' : 'lighter';
+        for (let e = 0; e < neuralEdges.length; e++) {
+          const edge = neuralEdges[e];
+          const na = neuralNodes[edge.a];
+          const nb = neuralNodes[edge.b];
+          const avgZ = (na.pz + nb.pz) * 0.5;
+          const depth = clamp((avgZ + 1.05) * 0.52, 0.14, 1.0);
+          const exc = Math.max(na.excite, nb.excite);
+
+          if (isDead) {
+            ctx.strokeStyle = rgba(DEAD_WIRE, depth * 0.30);
+            ctx.lineWidth = Math.max(0.65, 0.85 * scaleRatio);
+          } else {
+            const alpha = depth * (0.17 + cur.synapseRate * 0.21 + exc * 0.58 + pulseImpulse * 0.28) * Math.min(1.15, lum);
+            ctx.strokeStyle = rgba(exc > 0.38 ? liveColor.core : liveColor.primary, alpha, m * 0.7);
+            ctx.lineWidth = Math.max(0.7, (1.0 + exc * 0.8) * scaleRatio);
+          }
+          ctx.beginPath();
+          ctx.moveTo(na.px, na.py);
+          ctx.lineTo(nb.px, nb.py);
+          ctx.stroke();
+        }
+        ctx.restore();
+
+        if (!isDead && lum > 0.08) {
+          ctx.save();
+          ctx.globalCompositeOperation = 'lighter';
+          ctx.lineCap = 'round';
+          for (let i = 0; i < neuralImpulses.length; i++) {
+            const imp = neuralImpulses[i];
+            const na = neuralNodes[imp.from];
+            const nb = neuralNodes[imp.to];
+            const ix = lerp(na.px, nb.px, imp.t);
+            const iy = lerp(na.py, nb.py, imp.t);
+            const iz = lerp(na.pz, nb.pz, imp.t);
+            const tailT = Math.max(0, imp.t - 0.32);
+            const tx = lerp(na.px, nb.px, tailT);
+            const ty = lerp(na.py, nb.py, tailT);
+            const depth = clamp((iz + 1.05) * 0.55, 0.24, 1);
+
+            ctx.strokeStyle = rgba(liveColor.primary, depth * 0.58 * Math.min(1.15, lum), m * 0.5);
+            ctx.lineWidth = Math.max(2.1, 3.2 * scaleRatio);
+            ctx.beginPath();
+            ctx.moveTo(tx, ty);
+            ctx.lineTo(ix, iy);
+            ctx.stroke();
+
+            ctx.fillStyle = rgba(liveColor.core, depth * 0.98 * Math.min(1.15, lum));
+            ctx.beginPath();
+            ctx.arc(ix, iy, Math.max(1.9, 2.7 * scaleRatio), 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.restore();
+        }
+
+        ctx.save();
+        ctx.globalCompositeOperation = isDead ? 'source-over' : 'lighter';
+        for (let k = 0; k < sortedNodes.length; k++) {
+          const n = sortedNodes[k];
+          const depth = clamp((n.pz + 1.05) * 0.52, 0.18, 1);
+          const nr = n.size * n.pScale * scaleRatio * (0.74 + depth * 0.36 + n.excite * 0.55);
+
+          if (isDead) {
+            if (deadFlicker > 0.02 && (n.id === 14 || n.id === 52 || n.id === 98)) {
+              ctx.save();
+              ctx.globalCompositeOperation = 'lighter';
+              ctx.fillStyle = rgba(liveColor.primary, deadFlicker * 0.88);
+              ctx.beginPath();
+              ctx.arc(n.px, n.py, nr * 2.5, 0, Math.PI * 2);
+              ctx.fill();
+              ctx.restore();
+            } else {
+              ctx.fillStyle = rgba(DEAD_WIRE, depth * 0.52);
+              ctx.beginPath();
+              ctx.arc(n.px, n.py, nr * 0.8, 0, Math.PI * 2);
+              ctx.fill();
+            }
+          } else {
+            const shimmer = 0.65 + 0.35 * Math.sin(t * 4.2 + n.phase);
+            if (n.pz > 0 || n.excite > 0.2) {
+              ctx.fillStyle = rgba(liveColor.primary, depth * (0.24 + n.excite * 0.44) * Math.min(1.15, lum), m * 0.75);
+              ctx.beginPath();
+              ctx.arc(n.px, n.py, nr * (2.25 + n.excite * 1.7), 0, Math.PI * 2);
+              ctx.fill();
+            }
+            ctx.fillStyle = rgba(
+              n.excite > 0.35 || shimmer > 0.88 ? liveColor.core : liveColor.bright,
+              depth * shimmer * (0.74 + n.excite * 0.32) * Math.min(1.15, lum),
+              m * 0.55
+            );
+            ctx.beginPath();
+            ctx.arc(n.px, n.py, nr, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+        ctx.restore();
+
+        drawNeonArc(
+          coreX, coreY, coreR * 1.03, 0, Math.PI * 2,
+          Math.max(1.3, 2.0 * scaleRatio),
+          liveColor.core, liveColor.primary,
+          0.78 + orreryState.zenithFlare * 0.22,
+          1.12 + orreryState.zenithFlare * 0.5
+        );
+      }
+
+      // ==========================================================================
+      // STAGE 3: 9 COUNTER-ROTATING CONCENTRIC AURA CORE RINGS
+      // ==========================================================================
+      function renderAuraRings(t, dt, listeningLevel, lum) {
+        const scaleRatio = baseRadius / 260;
+        const m = cur.muteFactor;
+        const dynSpeedBoost = (1 + pulseImpulse * 4.0 + speechEnv * cur.speakingMode * 0.42) * (currentStateKey === 'dead' ? 0 : 1);
+
+        for (let i = 0; i < auraRings.length; i++) {
+          const layer = auraRings[i];
+
+          let wakeLayerFactor = 1.0;
+          if (wakeSeq.active) {
+            const layerStart = 0.75 + i * 0.11;
+            wakeLayerFactor = clamp((wakeSeq.elapsed - layerStart) / 0.38, 0, 1);
+          }
+          if (wakeLayerFactor <= 0.008) continue;
+
+          const layerLum = lum * wakeLayerFactor;
+          const hardOddBoost = (cur.thinkHardMode > 0.3 && i % 2 === 0) ? (1 + 0.35 * cur.thinkHardMode) : 1.0;
+          layer.angle += layer.direction * layer.speed * cur.speedMult * hardOddBoost * dynSpeedBoost * wakeLayerFactor * dt;
+
+          const lagFrames = Math.min(LAG_LEN - 1, 4 + i * 4);
+          const thinkSymp = getLag(thinkLagBuf, lagFrames) * cur.thinkMedMode;
+          const speakSymp = getLag(speakLagBuf, Math.min(LAG_LEN - 1, 3 + i * 3)) * cur.speakingMode;
+          const thinkFlex = i <= 6 ? (thinkSymp - 0.42) * (0.08 - i * 0.008) : (thinkSymp - 0.42) * 0.02;
+          const speakFlex = i <= 5 ? (speakSymp - 0.32) * (0.036 - i * 0.004) : speakSymp * 0.01;
+
+          const layerBreath =
+            Math.sin(t * 2.0 + i * 0.82) * 0.005 * Math.min(1, layerLum) +
+            pulseImpulse * (0.024 + i * 0.003) +
+            thinkFlex + speakFlex;
+          const r = baseRadius * layer.radiusFactor * cur.arcTightness * (1 + layerBreath);
+          const lineW = Math.max(0.9, layer.thickness * scaleRatio);
+
+          const jx = cur.vibrationAmp > 0.05 ? (Math.random() - 0.5) * 2.0 * cur.vibrationAmp : 0;
+          const jy = cur.vibrationAmp > 0.05 ? (Math.random() - 0.5) * 2.0 * cur.vibrationAmp : 0;
+          const lx = cx + jx, ly = cy + jy;
+
+          layer.liveRadius = r;
+          layer.liveX = lx;
+          layer.liveY = ly;
+
+          const coreCol = liveColor[layer.role];
+          const glowCol = liveColor[layer.glowRole];
+          const analyticalPulse = (cur.thinkMedMode > 0.2 || cur.thinkHardMode > 0.2)
+            ? 0.5 + 0.5 * Math.sin(t * (4.2 + cur.thinkHardMode * 5.6) - i * 0.72)
+            : 0;
+          const glowScale = (1 + pulseImpulse * 0.6 + analyticalPulse * 0.44) * wakeLayerFactor;
+          const op = layer.opacity;
+
+          if (layer.type === 'segments' || layer.type === 'heavySegments') {
+            for (let s = 0; s < layer.segments.length; s++) {
+              const seg = layer.segments[s];
+              const a1 = layer.angle + seg.start;
+              const a2 = a1 + seg.len;
+              drawNeonArc(lx, ly, r, a1, a2, lineW, coreCol, glowCol, op, glowScale, layerLum);
+              if (layer.type === 'heavySegments' && layerLum > 0.1) {
+                drawNeonArc(lx, ly, r, a1 + 0.04, a2 - 0.04, Math.max(0.9, lineW * 0.36), liveColor.core, liveColor.bright, op * 0.78, 0.68, layerLum);
+              }
+            }
+          } else if (layer.type === 'nodeSegments') {
+            for (let s = 0; s < layer.segments.length; s++) {
+              const seg = layer.segments[s];
+              const a1 = layer.angle + seg.start;
+              const a2 = a1 + seg.len;
+              drawNeonArc(lx, ly, r, a1, a2, lineW, coreCol, glowCol, op, glowScale, layerLum);
+              if (layerLum > 0.08) {
+                ctx.save();
+                ctx.globalCompositeOperation = 'lighter';
+                ctx.fillStyle = rgba(liveColor.core, op * Math.min(1, layerLum), m * 0.6);
+                const nodeR = Math.max(1.8, lineW * 1.38);
+                [a1, a2].forEach((ang) => {
+                  ctx.beginPath();
+                  ctx.arc(lx + Math.cos(ang) * r, ly + Math.sin(ang) * r, nodeR, 0, Math.PI * 2);
+                  ctx.fill();
+                });
+                ctx.restore();
+              }
+            }
+          } else if (layer.type === 'dashed') {
+            const step = (Math.PI * 2) / layer.dashCount;
+            const dashLen = step * layer.dashRatio;
+            ctx.save();
+            ctx.globalCompositeOperation = layerLum > 0.06 ? 'lighter' : 'source-over';
+            ctx.strokeStyle = layerLum <= 0.06
+              ? rgba(DEAD_METAL, 0.28)
+              : rgba(coreCol, op * Math.min(1, layerLum) * (0.78 + pulseImpulse * 0.3), m);
+            ctx.lineWidth = lineW;
+            for (let d = 0; d < layer.dashCount; d++) {
+              const a1 = layer.angle + d * step;
+              ctx.beginPath();
+              ctx.arc(lx, ly, r, a1, a1 + dashLen);
+              ctx.stroke();
+            }
+            ctx.restore();
+          } else if (layer.type === 'microTicks') {
+            const count = layer.tickCount;
+            const step = (Math.PI * 2) / count;
+            ctx.save();
+            ctx.globalCompositeOperation = layerLum > 0.06 ? 'lighter' : 'source-over';
+            for (let k = 0; k < count; k++) {
+              const a = layer.angle + k * step;
+              const isMajor = k % 8 === 0;
+              const isMid = k % 4 === 0;
+              const len = isMajor ? Math.max(6.5, 9.5 * scaleRatio) : isMid ? Math.max(3.8, 5.5 * scaleRatio) : Math.max(1.8, 3.0 * scaleRatio);
+              const cosA = Math.cos(a), sinA = Math.sin(a);
+              ctx.strokeStyle = layerLum <= 0.06
+                ? rgba(DEAD_METAL, 0.28)
+                : rgba(isMajor ? liveColor.core : coreCol, (isMajor ? 0.84 : isMid ? 0.48 : 0.24) * op * Math.min(1, layerLum), m);
+              ctx.lineWidth = isMajor ? Math.max(1.2, 1.55 * scaleRatio) : 0.85;
+              ctx.beginPath();
+              ctx.moveTo(lx + cosA * r, ly + sinA * r);
+              ctx.lineTo(lx + cosA * (r + len), ly + sinA * (r + len));
+              ctx.stroke();
+            }
+            ctx.restore();
+          } else if (layer.type === 'taperedCrescents') {
+            for (let s = 0; s < layer.crescents.length; s++) {
+              const cr = layer.crescents[s];
+              drawTaperedCrescent(lx, ly, r, layer.angle + cr.start, cr.len, lineW, coreCol, glowCol, op, layerLum);
+            }
+          } else if (layer.type === 'equalizer') {
+            const count = layer.tickCount;
+            const step = (Math.PI * 2) / count;
+            ctx.save();
+            ctx.globalCompositeOperation = layerLum > 0.06 ? 'lighter' : 'source-over';
+            ctx.lineCap = 'round';
+            for (let k = 0; k < count; k++) {
+              const ang = layer.angle + k * step;
+              const listenBand = 0.5 + 0.5 * Math.sin(k * 0.48 + t * 7.6) * Math.cos(k * 0.25 - t * 4.4);
+              const speakBand = 0.42 + 0.35 * Math.sin(k * 0.35 - t * 13.0) + 0.23 * Math.cos(k * 0.85 + t * 18.5);
+              const binEnergy = lerp(listenBand, clamp(speakBand, 0.05, 1), cur.speakingMode);
+
+              const reactivity =
+                cur.listeningMode * (0.5 + listeningLevel * 1.55) +
+                cur.speakingMode * (0.48 + speechEnv * 2.0) +
+                cur.thinkHardMode * 0.62 +
+                cur.thinkMedMode * (0.2 + thinkPulseValue * 0.42) +
+                pulseImpulse * 1.25 + 0.08;
+
+              const barLen = layerLum <= 0.06 ? baseRadius * 0.007 : baseRadius * (0.009 + binEnergy * reactivity * 0.048);
+              const inwardShare = lerp(0.30, 0.06, cur.speakingMode);
+              const innerR = r - barLen * inwardShare;
+              const outerR = r + barLen * (1 - inwardShare);
+              const cosA = Math.cos(ang), sinA = Math.sin(ang);
+
+              if (layerLum > 0.06) {
+                ctx.strokeStyle = rgba(liveColor.primary, (0.18 + binEnergy * 0.26) * op * Math.min(1, layerLum), m);
+                ctx.lineWidth = Math.max(2.0, lineW * 2.0);
+                ctx.beginPath();
+                ctx.moveTo(lx + cosA * innerR, ly + sinA * innerR);
+                ctx.lineTo(lx + cosA * outerR, ly + sinA * outerR);
+                ctx.stroke();
+              }
+              const tipHot = binEnergy > 0.64 && reactivity > 0.55;
+              ctx.strokeStyle = layerLum <= 0.06
+                ? rgba(DEAD_METAL, 0.30)
+                : rgba(tipHot ? liveColor.core : coreCol, Math.min(1, (0.42 + binEnergy * 0.58) * op * Math.min(1, layerLum)), m);
+              ctx.lineWidth = Math.max(1.0, lineW * 0.92);
+              ctx.beginPath();
+              ctx.moveTo(lx + cosA * innerR, ly + sinA * innerR);
+              ctx.lineTo(lx + cosA * outerR, ly + sinA * outerR);
+              ctx.stroke();
+            }
+            ctx.restore();
+          } else if (layer.type === 'orbitalRail') {
+            for (let s = 0; s < layer.segments.length; s++) {
+              const seg = layer.segments[s];
+              drawNeonArc(lx, ly, r, layer.angle + seg.start, layer.angle + seg.start + seg.len, lineW, coreCol, glowCol, op * 0.85, glowScale * 0.85, layerLum);
+            }
+            if (layerLum > 0.14) {
+              const packetCount = cur.thinkHardMode > 0.4 ? 12 : cur.thinkMedMode > 0.4 ? 7 : layer.packets;
+              ctx.save();
+              ctx.globalCompositeOperation = 'lighter';
+              for (let p = 0; p < packetCount; p++) {
+                const packetAngle = -layer.angle * 1.68 + (p / packetCount) * Math.PI * 2;
+                const px = lx + Math.cos(packetAngle) * r;
+                const py = ly + Math.sin(packetAngle) * r;
+                drawNeonArc(lx, ly, r, packetAngle, packetAngle + 0.18, lineW * 1.4, liveColor.core, liveColor.primary, 0.78 * Math.min(1, layerLum), 0.95, layerLum);
+                ctx.fillStyle = rgba(liveColor.core, 0.95 * Math.min(1, layerLum), m * 0.5);
+                ctx.beginPath();
+                ctx.arc(px, py, Math.max(2.0, 2.7 * scaleRatio), 0, Math.PI * 2);
+                ctx.fill();
+              }
+              ctx.restore();
+            }
+          }
+        }
+      }
+
+      // ==========================================================================
+      // STAGE 3B: SUBTLE CONCENTRIC TIME DOTS + INTEGRATED LIVE TIME READOUT
+      // ==========================================================================
+      function renderCelestialTimeOrrery(t, core, og, lum, wakeOrreryProgress) {
+        if (wakeOrreryProgress <= 0.01) return;
+
+        const scaleRatio = baseRadius / 260;
+        const m = cur.muteFactor;
+        const isDead = lum < 0.06 && !wakeSeq.active;
+        const oLum = lum * wakeOrreryProgress;
+
+        const now = new Date();
+        const ms = now.getMilliseconds();
+        const sec = now.getSeconds();
+        const min = now.getMinutes();
+        const hr24 = now.getHours();
+        const hr12 = hr24 % 12;
+
+        if (!isDead && sec === 0 && orreryState.lastSecInt === 59) {
+          orreryState.zenithFlare = 1.0;
+          shockwaves.push({
+            progress: 0, speed: 1.4, maxRadiusFactor: 0.72, alpha: 0.38, thickness: 1.6
+          });
+        }
+        orreryState.lastSecInt = sec;
+
+        const secFrac = (sec + ms / 1000) / 60;
+        const minFrac = (min + sec / 60 + ms / 60000) / 60;
+        const hr12Frac = (hr12 + min / 60 + sec / 3600) / 12;
+        const hr24Frac = (hr24 + min / 60 + sec / 3600) / 24;
+
+        orreryState.solarAltitude = 0.5 - 0.5 * Math.cos(hr24Frac * Math.PI * 2);
+        orreryState.circadianLabel =
+          hr24 >= 5 && hr24 < 9 ? 'DAWN_RISE' :
+          hr24 >= 9 && hr24 < 15 ? 'SOLAR_ZENITH' :
+          hr24 >= 15 && hr24 < 19 ? 'DUSK_FALL' :
+          hr24 >= 19 && hr24 < 22 ? 'TWILIGHT' : 'DEEP_NADIR';
+
+        const sweepLag = (1 - wakeOrreryProgress) * 1.4;
+        const secAngle = -Math.PI * 0.5 + secFrac * Math.PI * 2 - sweepLag * 1.3;
+        const minAngle = -Math.PI * 0.5 + minFrac * Math.PI * 2 - sweepLag * 0.8;
+        const hrAngle = -Math.PI * 0.5 + hr12Frac * Math.PI * 2 - sweepLag * 0.45;
+
+        const secRing = auraRings[1];
+        const minRing = auraRings[5];
+        const hrRing = auraRings[8];
+
+        const rSec = secRing.liveRadius || (baseRadius * secRing.radiusFactor * cur.arcTightness);
+        const rMin = minRing.liveRadius || (baseRadius * minRing.radiusFactor * cur.arcTightness);
+        const rHr = hrRing.liveRadius || (baseRadius * hrRing.radiusFactor * cur.arcTightness);
+
+        const sx = (secRing.liveX || cx) + Math.cos(secAngle) * rSec;
+        const sy = (secRing.liveY || cy) + Math.sin(secAngle) * rSec;
+        const mx = (minRing.liveX || cx) + Math.cos(minAngle) * rMin;
+        const my = (minRing.liveY || cy) + Math.sin(minAngle) * rMin;
+        const hx = (hrRing.liveX || cx) + Math.cos(hrAngle) * rHr;
+        const hy = (hrRing.liveY || cy) + Math.sin(hrAngle) * rHr;
+
+        const alignSM = clamp(1 - angularDiff(secAngle, minAngle) / 0.16, 0, 1);
+        const alignMH = clamp(1 - angularDiff(minAngle, hrAngle) / 0.16, 0, 1);
+        const alignSH = clamp(1 - angularDiff(secAngle, hrAngle) / 0.16, 0, 1);
+        orreryState.syzygyStrength = Math.max(alignSM, alignMH, alignSH);
+
+        if (!isDead && oLum > 0.12 && orreryState.syzygyStrength > 0.06) {
+          const drawSubtleRay = (ang, maxR, strength) => {
+            if (strength <= 0.06) return;
+            ctx.save();
+            ctx.globalCompositeOperation = 'lighter';
+            const rx1 = core.coreX + Math.cos(ang) * (core.coreR * 1.04);
+            const ry1 = core.coreY + Math.sin(ang) * (core.coreR * 1.04);
+            const rx2 = cx + Math.cos(ang) * maxR;
+            const ry2 = cy + Math.sin(ang) * maxR;
+            const rg = ctx.createLinearGradient(rx1, ry1, rx2, ry2);
+            rg.addColorStop(0, rgba(liveColor.core, 0.45 * strength * oLum));
+            rg.addColorStop(1, rgba(liveColor.bright, 0.55 * strength * oLum));
+            ctx.strokeStyle = rg;
+            ctx.lineWidth = Math.max(0.9, 1.35 * scaleRatio * strength);
+            ctx.beginPath();
+            ctx.moveTo(rx1, ry1);
+            ctx.lineTo(rx2, ry2);
+            ctx.stroke();
+            ctx.restore();
+          };
+          drawSubtleRay(minAngle, rMin, alignSM);
+          drawSubtleRay(hrAngle, rHr, Math.max(alignMH, alignSH));
+        }
+
+        function drawTimeDot(px, py, coreSize, haloSize, ringHalo) {
+          ctx.save();
+          if (isDead) {
+            ctx.globalCompositeOperation = 'source-over';
+            ctx.fillStyle = rgba(DEAD_WIRE, 0.72);
+            ctx.beginPath();
+            ctx.arc(px, py, coreSize * 0.85, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+            return;
+          }
+
+          ctx.globalCompositeOperation = 'lighter';
+          const grad = ctx.createRadialGradient(px, py, 0, px, py, haloSize);
+          grad.addColorStop(0, `rgba(255,255,255,${clamp(0.98 * Math.min(1.1, oLum + 0.12), 0, 1).toFixed(3)})`);
+          grad.addColorStop(0.28, rgba(liveColor.core, 0.88 * Math.min(1.1, oLum), m * 0.4));
+          grad.addColorStop(0.62, rgba(liveColor.primary, 0.34 * Math.min(1.1, oLum), m));
+          grad.addColorStop(1, rgba(liveColor.primary, 0));
+          ctx.fillStyle = grad;
+          ctx.beginPath();
+          ctx.arc(px, py, haloSize, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.fillStyle = rgba(liveColor.core, 0.96 * Math.min(1.1, oLum + 0.1), m * 0.35);
+          ctx.beginPath();
+          ctx.arc(px, py, coreSize, 0, Math.PI * 2);
+          ctx.fill();
+
+          if (ringHalo) {
+            ctx.strokeStyle = rgba(liveColor.core, 0.62 * Math.min(1.1, oLum), m * 0.5);
+            ctx.lineWidth = Math.max(0.85, 1.05 * scaleRatio);
+            ctx.beginPath();
+            ctx.arc(px, py, coreSize * 2.05, 0, Math.PI * 2);
+            ctx.stroke();
+          }
+          ctx.restore();
+        }
+
+        if (!isDead && oLum > 0.08) {
+          ctx.save();
+          ctx.globalCompositeOperation = 'lighter';
+          ctx.lineCap = 'round';
+          const glintSpan = 0.22;
+          const glintSteps = 10;
+          for (let i = 0; i < glintSteps; i++) {
+            const f1 = i / glintSteps;
+            const f2 = (i + 1) / glintSteps;
+            ctx.beginPath();
+            ctx.arc(secRing.liveX || cx, secRing.liveY || cy, rSec, secAngle - glintSpan * (1 - f1), secAngle - glintSpan * (1 - f2));
+            ctx.strokeStyle = rgba(liveColor.bright, Math.pow(f2, 2.2) * 0.52 * Math.min(1.1, oLum), m * 0.5);
+            ctx.lineWidth = Math.max(0.8, (0.7 + f2 * 1.5) * scaleRatio);
+            ctx.stroke();
+          }
+          ctx.restore();
+        }
+
+        drawTimeDot(sx, sy, Math.max(2.0, 2.7 * scaleRatio), Math.max(5.5, 8.5 * scaleRatio), false);
+        drawTimeDot(mx, my, Math.max(2.8, 3.8 * scaleRatio), Math.max(7.5, 11.5 * scaleRatio), false);
+        drawTimeDot(hx, hy, Math.max(3.6, 4.8 * scaleRatio), Math.max(10.0, 14.5 * scaleRatio), true);
+
+        const dispHr = String(hr12 === 0 ? 12 : hr12).padStart(2, '0');
+        const dispMin = String(min).padStart(2, '0');
+        const dispSec = String(sec).padStart(2, '0');
+        const ampm = hr24 >= 12 ? 'PM' : 'AM';
+        const timeStr = `${dispHr}:${dispMin}:${dispSec} ${ampm}`;
+
+        const tx = og.ox;
+        const ty = og.oy + og.radius;
+        const fontSize = clamp(Math.round(13.5 * scaleRatio), 11, 16);
+        const monoFont = "'Share Tech Mono', 'JetBrains Mono', ui-monospace, monospace";
+
+        ctx.save();
+        ctx.font = `600 ${fontSize}px ${monoFont}`;
+        const textW = ctx.measureText(timeStr).width;
+        const padX = Math.max(11, 14 * scaleRatio);
+        const pillW = textW + padX * 2;
+        const pillH = Math.max(20, fontSize * 1.65);
+        const pillR = pillH * 0.5;
+
+        ctx.globalCompositeOperation = 'source-over';
+        ctx.beginPath();
+        ctx.roundRect(tx - pillW * 0.5, ty - pillH * 0.5, pillW, pillH, pillR);
+        ctx.fillStyle = `rgba(3, 4, 8, ${(0.92 * wakeOrreryProgress).toFixed(3)})`;
+        ctx.fill();
+
+        ctx.strokeStyle = isDead
+          ? rgba(DEAD_WIRE, 0.42 * wakeOrreryProgress)
+          : rgba(liveColor.primary, 0.34 * Math.min(1.1, oLum + 0.18), m);
+        ctx.lineWidth = Math.max(0.9, 1.15 * scaleRatio);
+        ctx.stroke();
+
+        const dotOffset = pillW * 0.5 + Math.max(2.5, 3.5 * scaleRatio);
+        ctx.globalCompositeOperation = isDead ? 'source-over' : 'lighter';
+        ctx.fillStyle = isDead
+          ? rgba(DEAD_WIRE, 0.5 * wakeOrreryProgress)
+          : rgba(liveColor.core, 0.85 * Math.min(1.1, oLum + 0.14), m * 0.45);
+        [-1, 1].forEach((side) => {
+          ctx.beginPath();
+          ctx.arc(tx + side * dotOffset, ty, Math.max(1.6, 2.2 * scaleRatio), 0, Math.PI * 2);
+          ctx.fill();
+        });
+
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        if (!isDead) {
+          ctx.shadowColor = rgba(liveColor.primary, 0.72 * Math.min(1, oLum), m);
+          ctx.shadowBlur = 10 * scaleRatio;
+        }
+        ctx.fillStyle = isDead
+          ? rgba(DEAD_WIRE, 0.68 * wakeOrreryProgress)
+          : rgba(liveColor.core, clamp((0.78 + oLum * 0.22) * wakeOrreryProgress, 0.32, 0.98), m * 0.45);
+        ctx.fillText(timeStr, tx, ty + 0.5);
+        ctx.restore();
+      }
+
+      // ==========================================================================
+      // STAGE 4: FRAMING OUTER HUD HALF-CIRCLE
+      // ==========================================================================
+      function renderOuterHalfCircle(t, listeningLevel, lum, og) {
+        const { ox, oy, radius, halfSpan, startA, endA } = og;
+        const scaleRatio = baseRadius / 260;
+        const m = cur.muteFactor;
+
+        ctx.save();
+        ctx.globalCompositeOperation = lum > 0.06 ? 'lighter' : 'source-over';
+        ctx.strokeStyle = lum > 0.06 ? rgba(liveColor.primary, (0.07 + pulseImpulse * 0.05) * lum, m) : rgba(DEAD_METAL, 0.24);
+        ctx.lineWidth = Math.max(1, 1.05 * scaleRatio);
+        ctx.beginPath();
+        ctx.arc(ox, oy, radius, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+
+        if (halfSpan <= 0.01) return;
+
+        const primaryW = Math.max(3.6, 5.8 * scaleRatio);
+        drawNeonArc(ox, oy, radius, startA, endA, primaryW, liveColor.primary, liveColor.primary, 0.94, 1.12 + pulseImpulse * 0.62);
+        if (lum > 0.06) {
+          drawNeonArc(ox, oy, radius, startA + 0.02, endA - 0.02, Math.max(1.4, 2.1 * scaleRatio), liveColor.core, liveColor.bright, 0.90, 0.86);
+        }
+
+        if (lum > 0.1) {
+          const drawScanner = (phaseVal, alphaMult) => {
+            let pp = phaseVal <= 1 ? phaseVal : 2 - phaseVal;
+            if (cur.thinkHardMode > 0.3) {
+              pp = clamp(pp + (Math.random() - 0.5) * 0.09 * cur.thinkHardMode, 0.04, 0.96);
+            }
+            const scanCenter = lerp(startA + 0.08, endA - 0.08, pp);
+            const scanHalf = 0.085 + cur.thinkHardMode * 0.075;
+            drawNeonArc(ox, oy, radius, scanCenter - scanHalf, scanCenter + scanHalf, primaryW * 0.65, liveColor.core, liveColor.bright, 0.9 * Math.min(1, lum) * alphaMult, 1.35);
+
+            const bx = ox + Math.cos(scanCenter) * radius;
+            const by = oy + Math.sin(scanCenter) * radius;
+            ctx.save();
+            ctx.globalCompositeOperation = 'lighter';
+            const beadR = Math.max(5.5, 9.5 * scaleRatio);
+            const bGrad = ctx.createRadialGradient(bx, by, 0, bx, by, beadR);
+            bGrad.addColorStop(0, rgba(liveColor.core, 0.98 * Math.min(1, lum) * alphaMult));
+            bGrad.addColorStop(0.42, rgba(liveColor.bright, 0.56 * Math.min(1, lum) * alphaMult));
+            bGrad.addColorStop(1, rgba(liveColor.primary, 0));
+            ctx.fillStyle = bGrad;
+            ctx.beginPath();
+            ctx.arc(bx, by, beadR, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+          };
+          drawScanner(outerArcState.scanPhase, 1.0);
+          if (cur.thinkHardMode > 0.15) drawScanner(outerArcState.scanPhase2, cur.thinkHardMode);
+        }
+
+        const totalTicks = 50;
+        ctx.save();
+        ctx.globalCompositeOperation = lum > 0.06 ? 'lighter' : 'source-over';
+        ctx.lineCap = 'round';
+        for (let i = 0; i <= totalTicks; i++) {
+          const ang = startA + (i / totalTicks) * (endA - startA);
+          const isMajor = i % 5 === 0;
+          const isMid = i % 5 === 2 || i % 5 === 3;
+          const tickStart = radius + Math.max(4, 6 * scaleRatio);
+          const tickLen = isMajor ? Math.max(9.5, 14 * scaleRatio) : isMid ? Math.max(5, 8 * scaleRatio) : Math.max(3, 4.8 * scaleRatio);
+          const cosA = Math.cos(ang), sinA = Math.sin(ang);
+
+          ctx.strokeStyle = lum <= 0.06
+            ? rgba(DEAD_METAL, 0.36)
+            : rgba(isMajor ? liveColor.core : liveColor.bright, (isMajor ? 0.85 : isMid ? 0.48 : 0.28) * Math.min(1, lum), m);
+          ctx.lineWidth = isMajor ? Math.max(1.5, 2.0 * scaleRatio) : Math.max(0.9, 1.1 * scaleRatio);
+          ctx.beginPath();
+          ctx.moveTo(ox + cosA * tickStart, oy + sinA * tickStart);
+          ctx.lineTo(ox + cosA * (tickStart + tickLen), oy + sinA * (tickStart + tickLen));
+          ctx.stroke();
+        }
+
+        ctx.lineJoin = 'miter';
+        [startA, endA].forEach((endAng, idx) => {
+          const dir = idx === 0 ? -1 : 1;
+          const cosE = Math.cos(endAng), sinE = Math.sin(endAng);
+          const tanX = -sinE * dir, tanY = cosE * dir;
+          const innerB = radius - Math.max(12, 18 * scaleRatio);
+          const outerB = radius + Math.max(12, 19 * scaleRatio);
+          const hookLen = Math.max(8, 12 * scaleRatio);
+
+          ctx.strokeStyle = lum <= 0.06 ? rgba(DEAD_WIRE, 0.52) : rgba(liveColor.core, 0.94 * Math.min(1, lum), m * 0.6);
+          ctx.lineWidth = Math.max(2.0, 2.5 * scaleRatio);
+          ctx.beginPath();
+          ctx.moveTo(ox + cosE * innerB - tanX * hookLen, oy + sinE * innerB - tanY * hookLen);
+          ctx.lineTo(ox + cosE * innerB, oy + sinE * innerB);
+          ctx.lineTo(ox + cosE * outerB, oy + sinE * outerB);
+          ctx.lineTo(ox + cosE * outerB - tanX * hookLen, oy + sinE * outerB - tanY * hookLen);
+          ctx.stroke();
+
+          if (lum > 0.06) {
+            ctx.fillStyle = rgba(liveColor.core, 0.96 * Math.min(1, lum), m * 0.5);
+            ctx.beginPath();
+            ctx.arc(ox + cosE * radius, oy + sinE * radius, Math.max(2.6, 3.8 * scaleRatio), 0, Math.PI * 2);
+            ctx.fill();
+          }
+        });
+        ctx.restore();
+
+        if (halfSpan > 0.1 && lum > 0.14) {
+          if (cur.listeningMode > 0.04) {
+            const lm = cur.listeningMode * Math.min(1, lum);
+            const sweepOsc = Math.sin(t * 1.48) * (halfSpan * 0.76);
+            outerArcState.radarAngle = outerArcState.currentAngle + sweepOsc;
+            const coneSpread = 0.27 + listeningLevel * 0.14;
+
+            ctx.save();
+            ctx.globalCompositeOperation = 'lighter';
+            const coneGrad = ctx.createRadialGradient(ox, oy, baseRadius * 0.32, ox, oy, radius);
+            coneGrad.addColorStop(0, rgba(liveColor.core, 0.02 * lm));
+            coneGrad.addColorStop(0.62, rgba(liveColor.bright, (0.1 + listeningLevel * 0.12) * lm));
+            coneGrad.addColorStop(1, rgba(liveColor.core, (0.22 + listeningLevel * 0.14) * lm));
+
+            ctx.fillStyle = coneGrad;
+            ctx.beginPath();
+            ctx.moveTo(ox, oy);
+            ctx.arc(ox, oy, radius * 0.99, outerArcState.radarAngle - coneSpread, outerArcState.radarAngle + coneSpread);
+            ctx.closePath();
+            ctx.fill();
+
+            ctx.strokeStyle = rgba(liveColor.core, (0.5 + listeningLevel * 0.4) * lm);
+            ctx.lineWidth = Math.max(1.2, 1.65 * scaleRatio);
+            ctx.beginPath();
+            ctx.moveTo(ox + Math.cos(outerArcState.radarAngle) * baseRadius * 0.34, oy + Math.sin(outerArcState.radarAngle) * baseRadius * 0.34);
+            ctx.lineTo(ox + Math.cos(outerArcState.radarAngle) * radius, oy + Math.sin(outerArcState.radarAngle) * radius);
+            ctx.stroke();
+            ctx.restore();
+
+            const samples = 88;
+            const wStart = startA + 0.07;
+            const wEnd = endA - 0.07;
+            ctx.save();
+            ctx.globalCompositeOperation = 'lighter';
+            ctx.beginPath();
+            for (let s = 0; s <= samples; s++) {
+              const frac = s / samples;
+              const ang = lerp(wStart, wEnd, frac);
+              const bell = Math.pow(Math.sin(frac * Math.PI), 0.85);
+              const disp = (
+                Math.sin(frac * 28 + t * 14.5) * 0.5 +
+                Math.sin(frac * 54 - t * 22.0) * 0.3 +
+                Math.cos(frac * 14 + t * 9.0) * 0.22
+              ) * listeningLevel;
+              const rr = radius + disp * bell * baseRadius * 0.052;
+              const wx = ox + Math.cos(ang) * rr;
+              const wy = oy + Math.sin(ang) * rr;
+              if (s === 0) ctx.moveTo(wx, wy);
+              else ctx.lineTo(wx, wy);
+            }
+            ctx.strokeStyle = rgba(liveColor.primary, 0.36 * lm);
+            ctx.lineWidth = Math.max(3.2, 4.6 * scaleRatio);
+            ctx.stroke();
+            ctx.strokeStyle = rgba(liveColor.core, 0.94 * lm);
+            ctx.lineWidth = Math.max(1.25, 1.8 * scaleRatio);
+            ctx.stroke();
+            ctx.restore();
+          }
+
+          if (cur.speakingMode > 0.04) {
+            const sm = cur.speakingMode * Math.min(1, lum);
+            const samples = 96;
+            const wStart = startA + 0.07;
+            const wEnd = endA - 0.07;
+
+            for (let layerIdx = 0; layerIdx < 2; layerIdx++) {
+              const isPrimary = layerIdx === 0;
+              const freqScale = isPrimary ? 1.0 : 1.65;
+              const ampScale = isPrimary ? 1.0 : 0.56;
+              const phaseShift = isPrimary ? 0 : 1.85;
+
+              ctx.save();
+              ctx.globalCompositeOperation = 'lighter';
+              ctx.beginPath();
+              for (let s = 0; s <= samples; s++) {
+                const frac = s / samples;
+                const ang = lerp(wStart, wEnd, frac);
+                const envWindow = Math.pow(Math.sin(frac * Math.PI), 0.85);
+                const harm =
+                  Math.sin(frac * 22 * freqScale - t * 13.5 + phaseShift) * 0.52 +
+                  Math.sin(frac * 44 * freqScale + t * 21.0 - phaseShift) * 0.30 +
+                  Math.cos(frac * 12 * freqScale - t * 8.2) * 0.24;
+                const amp = (0.16 + speechEnv * 0.95) * ampScale * envWindow;
+                const rr = radius + harm * amp * baseRadius * 0.062;
+                const wx = ox + Math.cos(ang) * rr;
+                const wy = oy + Math.sin(ang) * rr;
+                if (s === 0) ctx.moveTo(wx, wy);
+                else ctx.lineTo(wx, wy);
+              }
+              ctx.strokeStyle = rgba(isPrimary ? liveColor.primary : liveColor.bright, (isPrimary ? 0.38 : 0.24) * sm);
+              ctx.lineWidth = Math.max(3.0, (isPrimary ? 5.2 : 3.4) * scaleRatio);
+              ctx.stroke();
+              ctx.strokeStyle = rgba(isPrimary ? liveColor.core : liveColor.bright, (isPrimary ? 0.96 : 0.68) * sm);
+              ctx.lineWidth = Math.max(1.2, (isPrimary ? 1.9 : 1.25) * scaleRatio);
+              ctx.stroke();
+              ctx.restore();
+            }
+          }
+        }
+      }
+
+      // ==========================================================================
+      // STAGE 5: PROCESS MODE ARC-ALIGNED TELEMETRY
+      // ==========================================================================
+      function renderSideWings(t, listeningLevel, lum, wakeWingProgress, og) {
+        if (wakeWingProgress <= 0.01 || modeBlend <= 0.008) return;
+
+        const scaleRatio = baseRadius / 260;
+        const m = cur.muteFactor;
+        const isDead = lum < 0.06 && !wakeSeq.active;
+        const pAlpha = modeBlend * wakeWingProgress;
+        const textLum = isDead ? 0.55 : Math.min(1.1, lum);
+        const monoFont = "'Share Tech Mono', 'JetBrains Mono', ui-monospace, monospace";
+        const fontSize = clamp(Math.round(9.2 * scaleRatio), 8, 10.5);
+        const stateTag = customWingData.left.statusOverride || STATE_DISPLAY_LABELS[wakeSeq.active ? 'wake' : currentStateKey] || 'NOMINAL';
+        const idleRem = currentStateKey === 'idle' || currentStateKey === 'dead'
+          ? 0
+          : Math.max(0, Math.ceil(HTML_CONFIG.idleTimeoutSec - idleElapsed));
+
+        const ringR = og ? og.radius : baseRadius * outerArcState.radiusFactor;
+        const ox = og ? og.ox : cx;
+        const oy = og ? og.oy : cy;
+
+        const leftAng = Math.PI * 0.78;
+        const rightAng = Math.PI * 0.22;
+        const margin = Math.max(12, 16 * scaleRatio);
+        const lAnchorX = ox + Math.cos(leftAng) * (ringR + margin);
+        const lAnchorY = oy + Math.sin(leftAng) * (ringR + margin);
+        const rAnchorX = ox + Math.cos(rightAng) * (ringR + margin);
+        const rAnchorY = oy + Math.sin(rightAng) * (ringR + margin);
+
+        const leftLines = [
+          customWingData.left.header || 'SOLAR // CORE',
+          `STATE: ${stateTag}`,
+          `PHASE: ${orreryState.circadianLabel}`,
+          `AWAKE: ${idleRem}s`
+        ];
+
+        const rightLines = [
+          customWingData.right.header || 'UPLINK // MQTT',
+          `API: ${apiState.status}`,
+          `CHAT: #${apiState.chatId || '----'} [${apiState.lastRequestId}]`,
+          `PING: ${apiState.lastLatencyMs > 0 ? apiState.lastLatencyMs + 'ms' : '--'}`
+        ];
+
+        ctx.save();
+        ctx.globalCompositeOperation = isDead ? 'source-over' : 'lighter';
+        ctx.textBaseline = 'middle';
+        const lineH = Math.max(12, 14 * scaleRatio);
+
+        const lx = Math.max(88, lAnchorX);
+        ctx.textAlign = 'right';
+        leftLines.forEach((line, idx) => {
+          const isHeader = idx === 0;
+          ctx.font = `${isHeader ? 700 : 600} ${fontSize}px ${monoFont}`;
+          ctx.fillStyle = isDead
+            ? rgba(DEAD_WIRE, (isHeader ? 0.68 : 0.52) * pAlpha)
+            : rgba(isHeader ? liveColor.core : liveColor.bright, (isHeader ? 0.90 : 0.72) * pAlpha * textLum, m * 0.5);
+          ctx.fillText(line, lx, lAnchorY + (idx - 1.5) * lineH);
+        });
+
+        const rx = Math.min(width - 88, rAnchorX);
+        ctx.textAlign = 'left';
+        rightLines.forEach((line, idx) => {
+          const isHeader = idx === 0;
+          ctx.font = `${isHeader ? 700 : 600} ${fontSize}px ${monoFont}`;
+          ctx.fillStyle = isDead
+            ? rgba(DEAD_WIRE, (isHeader ? 0.68 : 0.52) * pAlpha)
+            : rgba(isHeader ? liveColor.core : liveColor.bright, (isHeader ? 0.90 : 0.72) * pAlpha * textLum, m * 0.5);
+          ctx.fillText(line, rx, rAnchorY + (idx - 1.5) * lineH);
+        });
+
+        ctx.restore();
+      }
+
+      // ==========================================================================
+      // STAGE 6: SHARED BEHAVIORAL OVERLAYS
+      // ==========================================================================
+      function renderBehavioralOverlays(t, dt, listeningLevel, lum, core) {
+        const scaleRatio = baseRadius / 260;
+
+        const lm = cur.listeningMode;
+        if (lm > 0.3 && lum > 0.2) {
+          inwardRippleTimer -= dt * (1 + listeningLevel * 1.55);
+          if (inwardRippleTimer <= 0) {
+            inwardRippleTimer = 0.44;
+            inwardRipples.push({
+              progress: 0,
+              speed: 0.68 + listeningLevel * 0.44,
+              strength: 0.5 + listeningLevel * 0.5
+            });
+          }
+        }
+
+        for (let i = inwardRipples.length - 1; i >= 0; i--) {
+          const rip = inwardRipples[i];
+          rip.progress += dt * rip.speed;
+          if (rip.progress >= 1) {
+            inwardRipples.splice(i, 1);
+            continue;
+          }
+          const eased = Math.pow(rip.progress, 1.14);
+          const r = baseRadius * lerp(0.86, 0.31, eased);
+          const env = Math.sin(rip.progress * Math.PI);
+          const alpha = env * rip.strength * Math.max(0.25, lm) * Math.min(1, lum);
+          drawNeonArc(cx, cy, r, 0, Math.PI * 2, Math.max(1.2, (1.4 + (1 - rip.progress) * 1.65) * scaleRatio), liveColor.core, liveColor.bright, alpha, 1.18);
+        }
+
+        if (lm > 0.04 && lum > 0.15) {
+          const tighten = 1 - listeningLevel * 0.07;
+          const bracketR = core.coreR * 1.16 * tighten;
+          const bracketSpin = Math.sin(t * 0.92) * 0.14;
+          for (let q = 0; q < 4; q++) {
+            const centerA = bracketSpin + Math.PI * 0.25 + q * (Math.PI * 0.5);
+            const span = 0.22 - listeningLevel * 0.04;
+            drawNeonArc(cx, cy, bracketR, centerA - span, centerA + span, Math.max(2.0, 2.8 * scaleRatio), liveColor.core, liveColor.bright, 0.9 * lm * Math.min(1, lum), 1.22);
+
+            const cosC = Math.cos(centerA), sinC = Math.sin(centerA);
+            ctx.save();
+            ctx.globalCompositeOperation = 'lighter';
+            ctx.strokeStyle = rgba(liveColor.core, 0.85 * lm * Math.min(1, lum));
+            ctx.lineWidth = Math.max(1.4, 1.8 * scaleRatio);
+            ctx.beginPath();
+            ctx.moveTo(cx + cosC * bracketR, cy + sinC * bracketR);
+            ctx.lineTo(cx + cosC * (bracketR - 8 * scaleRatio), cy + sinC * (bracketR - 8 * scaleRatio));
+            ctx.stroke();
+            ctx.restore();
+          }
+        }
+
+        for (let i = vocalRipples.length - 1; i >= 0; i--) {
+          const vr = vocalRipples[i];
+          vr.progress += dt * vr.speed;
+          if (vr.progress >= 1) {
+            vocalRipples.splice(i, 1);
+            continue;
+          }
+          const eased = 1 - Math.pow(1 - vr.progress, 2.2);
+          const r = baseRadius * lerp(0.32, 0.92, eased);
+          const fade = Math.sin(Math.min(1, vr.progress * 1.15) * Math.PI) * (1 - vr.progress * 0.55);
+          const alpha = clamp(fade * vr.strength * Math.min(1, lum), 0, 0.95);
+          drawNeonArc(cx, cy, r, 0, Math.PI * 2, Math.max(1.1, vr.thickness * (1 - vr.progress * 0.45) * scaleRatio), liveColor.core, liveColor.bright, alpha, 1.25);
+        }
+
+        if (cur.speakingMode > 0.04 && lum > 0.15) {
+          const sm = cur.speakingMode * Math.min(1, lum);
+          for (let h = 0; h < 2; h++) {
+            const baseR = baseRadius * (0.355 + h * 0.068 + speechEnv * (0.04 + h * 0.02));
+            const lobes = h === 0 ? 6 : 9;
+            const dir = h === 0 ? 1 : -1;
+            const steps = 96;
+
+            ctx.save();
+            ctx.globalCompositeOperation = 'lighter';
+            ctx.beginPath();
+            for (let s = 0; s <= steps; s++) {
+              const ang = (s / steps) * Math.PI * 2;
+              const mod = Math.sin(ang * lobes + t * 7.5 * dir) * 0.58 + Math.cos(ang * (lobes - 2) - t * 11.2 * dir) * 0.42;
+              const rr = baseR + mod * (0.008 + speechEnv * 0.028) * baseRadius;
+              const hx = cx + Math.cos(ang) * rr;
+              const hy = cy + Math.sin(ang) * rr;
+              if (s === 0) ctx.moveTo(hx, hy);
+              else ctx.lineTo(hx, hy);
+            }
+            ctx.closePath();
+            ctx.strokeStyle = rgba(h === 0 ? liveColor.primary : liveColor.bright, (0.34 - h * 0.08) * sm);
+            ctx.lineWidth = Math.max(2.6, (3.8 - h * 0.9) * scaleRatio);
+            ctx.stroke();
+            ctx.strokeStyle = rgba(h === 0 ? liveColor.core : liveColor.bright, (0.78 - h * 0.16) * sm);
+            ctx.lineWidth = Math.max(1.0, (1.45 - h * 0.25) * scaleRatio);
+            ctx.stroke();
+            ctx.restore();
+          }
+        }
+
+        for (let i = thinkRipples.length - 1; i >= 0; i--) {
+          const tr = thinkRipples[i];
+          tr.progress += dt * tr.speed;
+          if (tr.progress >= 1) {
+            thinkRipples.splice(i, 1);
+            continue;
+          }
+          const eased = 1 - Math.pow(1 - tr.progress, 2.5);
+          const r = baseRadius * lerp(0.32, 0.88, eased);
+          const alpha = (1 - tr.progress) * tr.alpha * Math.min(1, lum);
+          drawNeonArc(cx, cy, r, 0, Math.PI * 2, Math.max(1.1, tr.thickness * (1 - tr.progress * 0.5) * scaleRatio), liveColor.bright, liveColor.primary, alpha, 1.3);
+        }
+
+        for (let i = shockwaves.length - 1; i >= 0; i--) {
+          const sw = shockwaves[i];
+          sw.progress += dt * sw.speed;
+          if (sw.progress >= 1) {
+            shockwaves.splice(i, 1);
+            continue;
+          }
+          if (sw.progress < 0) continue;
+          const eased = 1 - Math.pow(1 - sw.progress, 3);
+          const r = baseRadius * (0.26 + eased * sw.maxRadiusFactor);
+          const alpha = (1 - sw.progress) * sw.alpha;
+          const lw = (1 - sw.progress * 0.65) * sw.thickness;
+          drawNeonArc(cx, cy, r, 0, Math.PI * 2, lw, liveColor.core, liveColor.primary, alpha, 1.48, Math.max(0.9, lum));
+        }
+
+        if (pointer.overCore && (lum > 0.14 || currentStateKey === 'dead' || currentStateKey === 'idle')) {
+          const retR = core.coreR * 1.13;
+          const spin = t * 0.95;
+          for (let q = 0; q < 4; q++) {
+            const a = spin + (q * Math.PI) / 2;
+            drawNeonArc(
+              core.coreX, core.coreY, retR, a - 0.14, a + 0.14, 1.5,
+              liveColor.core, liveColor.bright, 0.72, 0.85,
+              Math.max(0.45, lum)
+            );
+          }
+        }
+      }
+
+      // --------------------------------------------------------------------------
+      // UI BANNER, COMMAND DOCK SYNC, SPEECH RECOGNITION & DJANGO API UPLINK
+      // --------------------------------------------------------------------------
+      function showBanner(text, durationSec = 7, isDeadStyle = false) {
+        responseBanner.textContent = text;
+        responseBanner.classList.toggle('banner-dead', Boolean(isDeadStyle));
+        responseBanner.classList.add('banner-visible');
+        apiState.bannerTimer = durationSec;
+      }
+
+      function hideBanner() {
+        responseBanner.classList.remove('banner-visible');
+        apiState.bannerTimer = 0;
+      }
+
+      function syncCommandDockUI() {
+        const isListening = currentStateKey === 'listening';
+        const isThinking = currentStateKey === 'think_med' || currentStateKey === 'think_hard';
+        const isDead = currentStateKey === 'dead' && !wakeSeq.active;
+        const isIdle = currentStateKey === 'idle' && !wakeSeq.active;
+
+        speakBtn.classList.toggle('mic-active', isListening);
+        speakBtnLabel.textContent = isListening ? 'Listening...' : 'Speak';
+        commandDock.classList.toggle('dock-listening', isListening);
+        commandDock.classList.toggle('dock-thinking', isThinking);
+        commandDock.classList.toggle('dock-dead', isDead);
+
+        if (wakeSeq.active) {
+          commandInput.placeholder = 'Initializing Solar Neural Core...';
+        } else if (isDead) {
+          commandInput.placeholder = 'Core unreachable — press Core or Speak to Reload Init...';
+        } else if (isIdle) {
+          commandInput.placeholder = 'Standby Idle — press Core or Speak to Wake...';
+        } else if (isListening) {
+          commandInput.placeholder = voiceState.active
+            ? 'Listening... speak now (auto-sends when done)...'
+            : 'Mic active — type or speak command...';
+        } else if (isThinking) {
+          commandInput.placeholder = 'Transmitting to Django / EMQX...';
+        } else if (apiState.chatId) {
+          commandInput.placeholder = `Chat #${apiState.chatId} active — click Speak or type command...`;
+        } else {
+          commandInput.placeholder = 'Click Speak to talk or type here — press Enter to send...';
+        }
+      }
+
+      function stopListening() {
+        voiceState.active = false;
+        if (voiceState.recognition) {
+          try {
+            voiceState.recognition.onresult = null;
+            voiceState.recognition.onerror = null;
+            voiceState.recognition.onend = null;
+            voiceState.recognition.stop();
+          } catch (_) {}
+          voiceState.recognition = null;
+        }
+        syncCommandDockUI();
+      }
+
+      function startListening() {
+        if ((currentStateKey === 'dead' || currentStateKey === 'idle') && !wakeSeq.active) {
+          triggerWakeInit(true);
+          return;
+        }
+
+        if (!voiceState.supported) {
+          showBanner('Microphone speech recognition is not supported in this browser. Type your command instead.', 5, false);
+          commandInput.focus();
+          return;
+        }
+
+        stopSpeechOutput();
+        resetIdleTimer();
+        setState('listening');
+        commandInput.focus();
+
+        stopListening();
+        try {
+          const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+          const rec = new SpeechRec();
+          rec.continuous = false;       // Stops automatically after user finishes speaking a phrase
+          rec.interimResults = true;
+          rec.lang = 'en-US';
+
+          voiceState.finalTranscript = '';
+          voiceState.capturedVoiceForDraft = false;
+          voiceState.autoSendOnEnd = true;
+          voiceState.active = true;
+          voiceState.recognition = rec;
+
+          rec.onresult = (event) => {
+            resetIdleTimer();
+            let interim = '';
+            for (let i = event.resultIndex; i < event.results.length; i++) {
+              const res = event.results[i];
+              if (res.isFinal) {
+                voiceState.finalTranscript += res[0].transcript + ' ';
+              } else {
+                interim += res[0].transcript;
+              }
+            }
+            const combined = (voiceState.finalTranscript + interim).trim();
+            commandInput.value = combined;
+            if (combined.length > 0) {
+              voiceState.capturedVoiceForDraft = true;
+            }
+            pulseImpulse = Math.max(pulseImpulse, 0.14);
+          };
+
+          rec.onerror = (event) => {
+            voiceState.active = false;
+            voiceState.autoSendOnEnd = false;
+            setState('normal');
+            if (event.error !== 'aborted') {
+              showBanner(`Mic error: ${event.error}. Check microphone permissions.`, 5, false);
+            }
+            syncCommandDockUI();
+          };
+
+          rec.onend = () => {
+            voiceState.active = false;
+            const spokenText = commandInput.value.trim();
+            syncCommandDockUI();
+
+            if (voiceState.autoSendOnEnd && spokenText.length > 0) {
+              voiceState.autoSendOnEnd = false;
+              sendPrompt(spokenText, 'VOICE');
+            } else if (currentStateKey === 'listening') {
+              setState('normal');
+            }
+          };
+
+          rec.start();
+        } catch (err) {
+          voiceState.active = false;
+          setState('normal');
+          showBanner(`Could not start microphone: ${err.message}`, 5, false);
+        }
+        syncCommandDockUI();
+      }
+
+      /**
+       * Sends the payload from HTML to Django background view (/api/command/),
+       * carries the returned 4-digit chat_id & instance_id, and displays confirmation in the frontend.
+       */
+      async function sendPrompt(rawPrompt, explicitModality) {
+        const prompt = String(rawPrompt !== undefined ? rawPrompt : commandInput.value).trim();
+
+        if ((currentStateKey === 'dead' || currentStateKey === 'idle') && !wakeSeq.active) {
+          triggerWakeInit(false);
+          return;
+        }
+
+        if (!prompt || apiState.inFlight) return;
+
+        const modality = explicitModality || (voiceState.capturedVoiceForDraft ? 'VOICE' : 'TEXT');
+        const requestedOutput = HTML_CONFIG.outputMode;
+
+        voiceState.autoSendOnEnd = false;
+        stopListening();
+        stopSpeechOutput();
+        resetIdleTimer();
+        voiceState.capturedVoiceForDraft = false;
+        commandInput.value = '';
+        commandInput.blur();
+
+        appendUserChat(prompt, modality, apiState.chatId);
+
+        if (apiState.abortController) {
+          try { apiState.abortController.abort(); } catch (_) {}
+        }
+
+        const controller = new AbortController();
+        apiState.abortController = controller;
+        apiState.inFlight = true;
+        apiState.status = 'TRANSMITTING';
+        setState('think_med');
+        showBanner(`▸ Transmitting to Aura: "${prompt}"`, 0, false);
+
+        const startedAt = performance.now();
+        const timeoutId = setTimeout(() => controller.abort(), HTML_CONFIG.apiTimeoutMs);
+
+        // Exact payload structure sent to Django background view
+        const outgoingPayload = {
+          chat_id: apiState.chatId,
+          user: HTML_CONFIG.user,
+          Meta: { AI: 'Aura' },
+          Call_type: 'conversation',
+          command: prompt,
+          modality: modality,
+          output: requestedOutput,
+          requested_at: new Date().toISOString()
+        };
+
+        try {
+          const response = await fetch(HTML_CONFIG.apiUrl, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'X-CSRFToken': getCookie('csrftoken')
+            },
+            body: JSON.stringify(outgoingPayload),
+            signal: controller.signal
+          });
+
+          clearTimeout(timeoutId);
+          apiState.lastLatencyMs = Math.round(performance.now() - startedAt);
+
+          const data = await response.json().catch(() => ({}));
+          if (!response.ok || data.status === 'ERROR') {
+            throw new Error(data.error || data.response || `HTTP ${response.status}`);
+          }
+
+          // Carry returned 4-digit chat_id and instance_id in frontend state
+          apiState.inFlight = false;
+          apiState.status = 'ONLINE';
+          apiState.lastRoute = data.route || 'EMQX_MQTT';
+          apiState.lastRequestId = data.request_id || '----';
+          apiState.lastInstanceId = data.instance_id || null;
+          if (data.chat_id) {
+            apiState.chatId = data.chat_id;
+            apiState.sessionId = String(data.chat_id);
+            updateChatIdBadge();
+          }
+          resetIdleTimer();
+
+          // Log dispatched payload & confirmation in Process chat panel
+          appendBotChat(data);
+
+          const replyText = String(data.response || `Sent to Aura [Chat #${apiState.chatId}]: "${prompt}"`).trim();
+          const fallbackSpeakDuration = clamp(2.4 + replyText.length * 0.045, 2.6, 8.5);
+          const shouldSpeak = data.output === 'VOICE' || data.output === 'BOTH';
+
+          if (shouldSpeak) {
+            setState('speaking');
+            speakReply(replyText, fallbackSpeakDuration);
+            showBanner(replyText, fallbackSpeakDuration + 3.5, false);
+          } else {
+            setState('normal');
+            showBanner(replyText, 8.0, false);
+          }
+          syncCommandDockUI();
+        } catch (err) {
+          clearTimeout(timeoutId);
+          apiState.inFlight = false;
+          apiState.status = 'UNREACHABLE';
+          apiState.lastLatencyMs = 0;
+          apiState.lastRoute = 'ERROR';
+          apiState.speakTimer = 0;
+
+          appendBotChat({
+            request_id: '----',
+            chat_id: apiState.chatId,
+            status: 'ERROR',
+            input: prompt,
+            output: 'TEXT',
+            response: 'Failed to send command to Django / EMQX.',
+            route: 'ERROR',
+            time_sec: 0,
+            error: err.message
+          });
+
+          setState('dead');
+          showBanner(`UPLINK ERROR: ${err.message} — PRESS CORE OR SPEAK TO RELOAD`, 0, true);
+        }
+      }
+
+      // --------------------------------------------------------------------------
+      // STATE, MODE, PALETTE, WAKE / RELOAD INIT & EXTERNAL API CONTROLLERS
+      // --------------------------------------------------------------------------
+      function setMode(modeName) {
+        const norm = String(modeName || '').trim().toLowerCase();
+        const next = (norm === 'process' || norm === 'data' || norm === 'telemetry') ? 'process' : 'clean';
+        displayMode = next;
+        modeToggleBtn.textContent = next === 'process' ? 'Process' : 'Clean';
+        modeToggleBtn.classList.toggle('mode-process', next === 'process');
+        syncProcessChatVisibility();
+      }
+
+      function setState(rawName) {
+        const cleaned = String(rawName || '').trim().toLowerCase().replace(/[\s/-]+/g, '_');
+        const aliasMap = {
+          idle: 'idle', standby: 'idle', dull: 'idle',
+          normal: 'normal', active: 'normal',
+          listening: 'listening', listen: 'listening',
+          speaking: 'speaking', speak: 'speaking',
+          think_med: 'think_med', think_medium: 'think_med', thinking_med: 'think_med', medium: 'think_med',
+          think_hard: 'think_hard', thinking_hard: 'think_hard', hard: 'think_hard',
+          wake: 'wake', init: 'wake', wake_init: 'wake', awake: 'wake', reload: 'wake',
+          dead: 'dead', offline: 'dead'
+        };
+        const key = aliasMap[cleaned];
+        if (!key) return;
+
+        if (key === 'wake') {
+          triggerWakeInit(false);
+          return;
+        }
+
+        if (key !== 'listening') {
+          stopListening();
+        }
+
+        wakeSeq.active = false;
+        currentStateKey = key;
+        if (key !== 'idle') resetIdleTimer();
+        syncCommandDockUI();
+
+        if (key === 'dead') {
+          pulseImpulse = 0;
+        } else if (key === 'idle') {
+          pulseImpulse = 0.05;
+        } else {
+          pulseImpulse = Math.max(pulseImpulse, 0.34);
+          shockwaves.push({
+            progress: 0, speed: 1.5, maxRadiusFactor: 0.72, alpha: 0.54, thickness: 2.3
+          });
+        }
+      }
+
+      function triggerWakeInit(enterListeningAfter = false) {
+        stopListening();
+        stopSpeechOutput();
+        if (apiState.abortController) {
+          try { apiState.abortController.abort(); } catch (_) {}
+        }
+        apiState.inFlight = false;
+        apiState.status = 'READY';
+        apiState.speakTimer = 0;
+        hideBanner();
+        resetIdleTimer();
+
+        wakeSeq.active = true;
+        wakeSeq.elapsed = 0;
+        wakeSeq.flashFired = false;
+        wakeSeq.enterListeningAfter = Boolean(enterListeningAfter);
+
+        cur.luminance = 0.02;
+        cur.speedMult = 0.04;
+        cur.muteFactor = 0.0;
+        currentStateKey = 'normal';
+        syncCommandDockUI();
+      }
+
+      function triggerPulse() {
+        if ((currentStateKey === 'dead' || currentStateKey === 'idle') && !wakeSeq.active) {
+          triggerWakeInit(false);
+          return;
+        }
+        resetIdleTimer();
+        pulseImpulse = 1.0;
+        shockwaves.push(
+          { progress: 0, speed: 1.25, maxRadiusFactor: 0.96, alpha: 0.92, thickness: 4.0 },
+          { progress: -0.09, speed: 1.04, maxRadiusFactor: 0.80, alpha: 0.64, thickness: 2.2 }
+        );
+        for (let i = 0; i < NEURAL_COUNT; i += 3) {
+          neuralNodes[i].excite = 1.0;
+        }
+      }
+
+      function setPalette(indexOrName) {
+        let idx = -1;
+        if (typeof indexOrName === 'number' && Number.isFinite(indexOrName)) {
+          idx = ((Math.floor(indexOrName) % PALETTES.length) + PALETTES.length) % PALETTES.length;
+        } else if (typeof indexOrName === 'string') {
+          const norm = indexOrName.trim().toLowerCase().replace(/[\s-]+/g, '_');
+          idx = PALETTES.findIndex((p) => p.id === norm || p.name.toLowerCase() === indexOrName.trim().toLowerCase());
+        }
+        if (idx < 0 || idx >= PALETTES.length) return;
+        activePaletteIndex = idx;
+      }
+
+      function setApiUrl(url) {
+        if (typeof url === 'string' && url.trim()) {
+          HTML_CONFIG.apiUrl = url.trim();
+        }
+      }
+
+      function setIdleTimeout(seconds) {
+        if (typeof seconds === 'number' && Number.isFinite(seconds) && seconds >= 5) {
+          HTML_CONFIG.idleTimeoutSec = seconds;
+          resetIdleTimer();
+        }
+      }
+
+      function setWingData(payload) {
+        if (!payload || typeof payload !== 'object') return;
+        if (payload.left && typeof payload.left === 'object') {
+          if (typeof payload.left.header === 'string') customWingData.left.header = payload.left.header;
+          if (payload.left.status !== undefined) customWingData.left.statusOverride = payload.left.status;
+          if (Array.isArray(payload.left.metrics) || payload.left.metrics === null) customWingData.left.metrics = payload.left.metrics;
+        }
+        if (payload.right && typeof payload.right === 'object') {
+          if (typeof payload.right.header === 'string') customWingData.right.header = payload.right.header;
+          if (payload.right.status !== undefined) customWingData.right.statusOverride = payload.right.status;
+          if (Array.isArray(payload.right.metrics) || payload.right.metrics === null) customWingData.right.metrics = payload.right.metrics;
+        }
+      }
+
+      function toggleUI() {
+        dockVisible = !dockVisible;
+        hudBottomStack.classList.toggle('dock-hidden', !dockVisible);
+        syncProcessChatVisibility();
+        resizeCanvas();
+      }
+
+      function getStatus() {
+        return {
+          state: wakeSeq.active ? 'wake' : currentStateKey,
+          mode: displayMode,
+          theme: PALETTES[activePaletteIndex].id,
+          apiUrl: HTML_CONFIG.apiUrl,
+          apiStatus: apiState.status,
+          chatId: apiState.chatId,
+          lastInstanceId: apiState.lastInstanceId,
+          lastRoute: apiState.lastRoute,
+          lastRequestId: apiState.lastRequestId,
+          idleTimeoutSec: HTML_CONFIG.idleTimeoutSec,
+          idleRemainingSec: Math.max(0, Number((HTML_CONFIG.idleTimeoutSec - idleElapsed).toFixed(1))),
+          circadianPhase: orreryState.circadianLabel,
+          dockVisible
+        };
+      }
+
+      // --------------------------------------------------------------------------
+      // EVENT LISTENERS
+      // --------------------------------------------------------------------------
+      speakBtn.addEventListener('click', () => {
+        if ((currentStateKey === 'dead' || currentStateKey === 'idle') && !wakeSeq.active) {
+          triggerWakeInit(true);
+          return;
+        }
+        if (currentStateKey === 'listening') {
+          const spoken = commandInput.value.trim();
+          voiceState.autoSendOnEnd = false;
+          stopListening();
+          if (spoken.length > 0) {
+            sendPrompt(spoken, 'VOICE');
+          } else {
+            setState('normal');
+          }
+        } else {
+          startListening();
+        }
+      });
+
+      commandInput.addEventListener('focus', () => {
+        if ((currentStateKey === 'dead' || currentStateKey === 'idle') && !wakeSeq.active) {
+          triggerWakeInit(false);
+          return;
+        }
+        resetIdleTimer();
+      });
+
+      commandInput.addEventListener('input', () => {
+        resetIdleTimer();
+        if (!voiceState.active) {
+          voiceState.capturedVoiceForDraft = false;
+        }
+        if (currentStateKey === 'normal' && commandInput.value.trim().length > 0) {
+          pulseImpulse = Math.max(pulseImpulse, 0.08);
+        }
+      });
+
+      commandInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          sendPrompt();
+        } else if (e.key === 'Escape') {
+          voiceState.autoSendOnEnd = false;
+          stopListening();
+          commandInput.blur();
+          if (currentStateKey === 'listening') setState('normal');
+        }
+      });
+
+      sendBtn.addEventListener('click', () => {
+        sendPrompt();
+      });
+
+      modeToggleBtn.addEventListener('click', () => {
+        resetIdleTimer();
+        setMode(displayMode === 'clean' ? 'process' : 'clean');
+      });
+
+      function isPointInCore(px, py) {
+        const dx = px - cx, dy = py - cy;
+        const r = baseRadius * 0.34;
+        return dx * dx + dy * dy <= r * r;
+      }
+
+      window.addEventListener('mousemove', (e) => {
+        pointer.normX = (e.clientX / Math.max(1, width) - 0.5) * 2;
+        pointer.normY = (e.clientY / Math.max(1, height) - 0.5) * 2;
+        pointer.overCore = isPointInCore(e.clientX, e.clientY);
+        const clickable = pointer.overCore || currentStateKey === 'dead' || currentStateKey === 'idle';
+        canvas.classList.toggle('interactive-core', clickable);
+      });
+
+      canvas.addEventListener('mouseleave', () => {
+        pointer.normX = 0;
+        pointer.normY = 0;
+        pointer.overCore = false;
+        canvas.classList.remove('interactive-core');
+      });
+
+      canvas.addEventListener('click', (e) => {
+        if ((currentStateKey === 'dead' || currentStateKey === 'idle') && !wakeSeq.active) {
+          triggerWakeInit(false);
+          return;
+        }
+        if (isPointInCore(e.clientX, e.clientY)) {
+          triggerPulse();
+        }
+      });
+
+      canvas.addEventListener('touchend', (e) => {
+        const t0 = e.changedTouches && e.changedTouches[0];
+        if (!t0) return;
+        if ((currentStateKey === 'dead' || currentStateKey === 'idle') && !wakeSeq.active) {
+          triggerWakeInit(false);
+          return;
+        }
+        if (isPointInCore(t0.clientX, t0.clientY)) {
+          triggerPulse();
+        }
+      }, { passive: true });
+
+      window.addEventListener('keydown', (e) => {
+        if (e.metaKey || e.ctrlKey || e.altKey) return;
+        if (document.activeElement === commandInput) return;
+
+        const k = e.key.toLowerCase();
+        if (k === 'm') {
+          resetIdleTimer();
+          setMode(displayMode === 'clean' ? 'process' : 'clean');
+        } else if (k === 'h') {
+          toggleUI();
+        } else if (e.code === 'Space') {
+          e.preventDefault();
+          triggerPulse();
+        } else if (k >= '1' && k <= '8') {
+          setState(STATE_KEYS[parseInt(k, 10) - 1]);
+        }
+      });
+
+      window.addEventListener('resize', resizeCanvas);
+
+      window.JARVIS = {
+        setState,
+        setMode,
+        setPalette,
+        setApiUrl,
+        setIdleTimeout,
+        setWingData,
+        sendPrompt,
+        startListening,
+        stopListening,
+        pulse: triggerPulse,
+        reInit: () => triggerWakeInit(false),
+        toggleUI,
+        getStatus
+      };
+
+      // --------------------------------------------------------------------------
+      // MAIN 60FPS ANIMATION LOOP
+      // --------------------------------------------------------------------------
+      function animate(timestamp) {
+        try {
+          if (!lastTime) lastTime = timestamp;
+          const dt = Math.min((timestamp - lastTime) / 1000, 0.05);
+          lastTime = timestamp;
+          elapsedTime += dt;
+
+          const targetPal = PALETTES[activePaletteIndex];
+          const colorEase = Math.min(1, dt * 6.8);
+          lerpRgb(liveColor.primary, targetPal.primary, colorEase);
+          lerpRgb(liveColor.bright, targetPal.bright, colorEase);
+          lerpRgb(liveColor.core, targetPal.core, colorEase);
+          lerpRgb(liveColor.deep, targetPal.deep, colorEase);
+          syncDockCssVariables();
+
+          const targetModeBlend = displayMode === 'process' ? 1.0 : 0.0;
+          modeBlend = lerp(modeBlend, targetModeBlend, Math.min(1, dt * 7.5));
+          if (modeBlend < 0.004 && targetModeBlend === 0) modeBlend = 0;
+          if (modeBlend > 0.996 && targetModeBlend === 1) modeBlend = 1;
+
+          let wakeCoreProgress = 1.0;
+          let wakeOuterProgress = 1.0;
+
+          if (wakeSeq.active) {
+            wakeSeq.elapsed += dt;
+            const wt = wakeSeq.elapsed;
+
+            wakeCoreProgress = smoothstep(0.12, 0.80, wt);
+
+            if (wt >= 0.36 && !wakeSeq.flashFired) {
+              wakeSeq.flashFired = true;
+              pulseImpulse = 1.0;
+              shockwaves.push(
+                { progress: 0, speed: 1.15, maxRadiusFactor: 0.96, alpha: 0.98, thickness: 5.2 },
+                { progress: -0.09, speed: 0.94, maxRadiusFactor: 0.84, alpha: 0.76, thickness: 2.8 }
+              );
+            }
+
+            wakeOuterProgress = smoothstep(1.55, 2.70, wt);
+
+            if (wt >= wakeSeq.duration) {
+              const autoListen = wakeSeq.enterListeningAfter;
+              wakeSeq.active = false;
+              wakeSeq.enterListeningAfter = false;
+              currentStateKey = 'normal';
+              resetIdleTimer();
+              syncCommandDockUI();
+              if (autoListen) {
+                startListening();
+              }
+            }
+          }
+
+          const target = STATE_PROFILES[currentStateKey];
+          const ease = Math.min(1, dt * (wakeSeq.active ? 3.8 : 4.8));
+
+          cur.speedMult = lerp(cur.speedMult, target.speedMult, ease);
+          const targetLum = wakeSeq.active ? clamp(0.14 + wakeSeq.elapsed * 0.85, 0.14, 1.32) : target.luminance;
+          cur.luminance = lerp(cur.luminance, targetLum, ease);
+          cur.muteFactor = lerp(cur.muteFactor, target.muteFactor, ease);
+          cur.corePulseAmp = lerp(cur.corePulseAmp, target.corePulseAmp, ease);
+          cur.corePulseFreq = lerp(cur.corePulseFreq, target.corePulseFreq, ease);
+          cur.synapseRate = lerp(cur.synapseRate, target.synapseRate, ease);
+          cur.arcTightness = lerp(cur.arcTightness, target.arcTightness, ease);
+          cur.outerBreathAmp = lerp(cur.outerBreathAmp, target.outerBreathAmp, ease);
+          cur.outerSwayAmp = lerp(cur.outerSwayAmp, target.outerSwayAmp, ease);
+          cur.scanSpeed = lerp(cur.scanSpeed, target.scanSpeed, ease);
+          cur.listeningMode = lerp(cur.listeningMode, target.listeningMode, ease);
+          cur.speakingMode = lerp(cur.speakingMode, target.speakingMode, ease);
+          cur.thinkMedMode = lerp(cur.thinkMedMode, target.thinkMedMode, ease);
+          cur.thinkHardMode = lerp(cur.thinkHardMode, target.thinkHardMode, ease);
+          cur.vibrationAmp = lerp(cur.vibrationAmp, target.vibrationAmp, ease);
+          cur.particleRatio = lerp(cur.particleRatio, target.particleRatio, ease);
+
+          if (currentStateKey === 'dead' && !wakeSeq.active) {
+            nextDeadFlicker -= dt;
+            if (nextDeadFlicker <= 0) {
+              deadFlicker = 0.5 + Math.random() * 0.42;
+              nextDeadFlicker = 2.4 + Math.random() * 4.2;
+            }
+            deadFlicker *= Math.pow(0.03, dt);
+            if (deadFlicker < 0.005) deadFlicker = 0;
+          } else {
+            deadFlicker = 0;
+          }
+
+          updateEnvelopes(dt, elapsedTime);
+          updateOuterKinematics(elapsedTime, dt);
+
+          pointer.smoothX = lerp(pointer.smoothX, pointer.normX, Math.min(1, dt * 5.2));
+          pointer.smoothY = lerp(pointer.smoothY, pointer.normY, Math.min(1, dt * 5.2));
+          pulseImpulse *= Math.pow(0.08, dt);
+          if (pulseImpulse < 0.002) pulseImpulse = 0;
+
+          const listeningLevel = getListeningLevel(elapsedTime);
+          const lum = cur.luminance;
+          const dynBloom =
+            cur.speakingMode * speechEnv * 0.36 +
+            cur.thinkMedMode * thinkPulseValue * 0.34 +
+            cur.thinkHardMode * 0.48;
+          const totalEnergy =
+            speechEnv * cur.speakingMode +
+            listeningLevel * cur.listeningMode * 0.55 +
+            thinkPulseValue * cur.thinkMedMode * 0.65 +
+            cur.thinkHardMode * 0.78 +
+            pulseImpulse * 1.1;
+
+          const core = computeCoreMetrics(elapsedTime, listeningLevel, lum, wakeCoreProgress);
+          const og = computeOuterGeometry(elapsedTime, wakeOuterProgress);
+
+          renderBackground(elapsedTime, totalEnergy, lum);
+          renderNeuralSun(elapsedTime, dt, core, lum, dynBloom);
+          renderAuraRings(elapsedTime, dt, listeningLevel, lum);
+          renderOuterHalfCircle(elapsedTime, listeningLevel, lum, og);
+          renderCelestialTimeOrrery(elapsedTime, core, og, lum, wakeOuterProgress);
+          renderSideWings(elapsedTime, listeningLevel, lum, wakeOuterProgress, og);
+          renderBehavioralOverlays(elapsedTime, dt, listeningLevel, lum, core);
+
+          if (cur.thinkHardMode > 0.15 && lum > 0.45) {
+            lightningTimer -= dt * (1.5 + cur.thinkHardMode * 6.0);
+            if (lightningTimer <= 0) {
+              lightningTimer = 0.065 + Math.random() * 0.11;
+              spawnLightningBolt(core.coreX, core.coreY, core.coreR);
+              if (Math.random() < 0.6) spawnLightningBolt(core.coreX, core.coreY, core.coreR);
+            }
+          }
+          renderLightningBolts(dt);
+        } catch (err) {
+          console.error('Animation loop error:', err);
+        }
+
+        requestAnimationFrame(animate);
+      }
+
+      window.onload = function () {
+        setPalette(HTML_CONFIG.theme);
+        setMode('clean');
+        updateChatIdBadge();
+        syncDockCssVariables();
+        syncCommandDockUI();
+        resizeCanvas();
+        triggerWakeInit(false);
+        requestAnimationFrame(animate);
+      };
+    })();
+  </script>
+</body>
+</html>

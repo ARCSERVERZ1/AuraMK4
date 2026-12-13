@@ -28,4 +28,6 @@ urlpatterns = [
     path('docma/', include('DOCMA.urls')),
     path('medtrac/', include('MEDTRAC.urls')),
     path('appg/', include('APPGROUP.urls')),
+    path("aura/", aura_core_page, name="aura_core_page"),
+    path("api/command/", send_command_view, name="send_command_view"),
 ]
