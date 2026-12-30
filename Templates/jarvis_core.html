@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>J.A.R.V.I.S. // Solar Neural-Aura AI Core</title>
+  <script src="https://unpkg.com/mqtt@5.10.4/dist/mqtt.min.js"></script>
   <style>
     /* =========================================================================
        PURE OBSIDIAN FULL-SCREEN VIEWPORT & HTML-DRIVEN NEON PALETTE TOKENS
@@ -111,14 +112,32 @@
       letter-spacing: 0.12em;
       text-transform: uppercase;
       color: rgb(var(--c-rgb));
+      min-width: 0;
     }
 
     .chat-panel-dot {
       width: 7px;
       height: 7px;
       border-radius: 50%;
+      flex-shrink: 0;
       background: rgb(var(--p-rgb));
       box-shadow: 0 0 10px rgba(var(--p-rgb), 0.9);
+      transition: background 0.22s ease, box-shadow 0.22s ease;
+    }
+
+    .chat-panel-dot.connected {
+      background: #34d399;
+      box-shadow: 0 0 10px rgba(52, 211, 153, 0.95);
+    }
+
+    .chat-panel-dot.connecting {
+      background: #fbbf24;
+      box-shadow: 0 0 10px rgba(251, 191, 36, 0.95);
+    }
+
+    .chat-panel-dot.error {
+      background: #fb7185;
+      box-shadow: 0 0 10px rgba(251, 113, 133, 0.95);
     }
 
     .chat-id-badge {
@@ -129,12 +148,14 @@
       color: rgb(var(--b-rgb));
       font-size: 9.5px;
       letter-spacing: 0.08em;
+      white-space: nowrap;
     }
 
     .chat-panel-actions {
       display: flex;
       align-items: center;
-      gap: 6px;
+      gap: 5px;
+      flex-shrink: 0;
     }
 
     .panel-chip-btn {
@@ -152,9 +173,14 @@
       transition: all 0.18s ease;
     }
 
-    .panel-chip-btn:hover {
+    .panel-chip-btn:hover:not(:disabled) {
       border-color: rgba(var(--b-rgb), 0.75);
       color: rgb(var(--c-rgb));
+    }
+
+    .panel-chip-btn:disabled {
+      opacity: 0.36;
+      cursor: not-allowed;
     }
 
     .panel-chip-btn.active {
@@ -256,10 +282,43 @@
 
     .meta-pill.route-ERROR,
     .meta-pill.route-EMQX_ERR,
+    .meta-pill.route-DECRYPT_ERR,
     .meta-pill.route-NETWORK_ERR,
     .meta-pill.route-CONFIG_ERR {
       color: #f87171;
       border-color: rgba(248, 113, 113, 0.55);
+    }
+
+    .reply-links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 7px;
+    }
+
+    .reply-link-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 3px 8px;
+      border-radius: 6px;
+      font-size: 10px;
+      line-height: 1.3;
+      color: rgb(var(--b-rgb));
+      background: rgba(var(--p-rgb), 0.12);
+      border: 1px solid rgba(var(--p-rgb), 0.42);
+      text-decoration: none;
+      max-width: 100%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      transition: background 0.16s ease, border-color 0.16s ease, color 0.16s ease;
+    }
+
+    .reply-link-chip:hover {
+      background: rgba(var(--p-rgb), 0.24);
+      border-color: rgba(var(--b-rgb), 0.85);
+      color: rgb(var(--c-rgb));
     }
 
     .chat-raw-json {
@@ -282,19 +341,435 @@
     }
 
     /* =========================================================================
+       TOP-LEFT STARTUP CHECK & INSTANCE ONLINE BADGE ("ABRAKADABRA")
+       ========================================================================= */
+    #instanceStatusBadge {
+      position: fixed;
+      top: 16px;
+      left: 16px;
+      z-index: 26;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 12px;
+      border-radius: 14px;
+      max-width: min(360px, calc(100vw - 32px));
+      background: linear-gradient(
+        165deg,
+        rgba(9, 12, 22, 0.80),
+        rgba(3, 5, 12, 0.92)
+      );
+      border: 1px solid rgba(var(--p-rgb), 0.30);
+      box-shadow:
+        0 12px 30px rgba(0, 0, 0, 0.72),
+        0 0 18px rgba(var(--p-rgb), 0.12),
+        inset 0 0 12px rgba(var(--p-rgb), 0.05);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      font-family: var(--font-mono);
+      transition:
+        opacity 0.30s cubic-bezier(0.22, 1, 0.36, 1),
+        transform 0.30s cubic-bezier(0.22, 1, 0.36, 1),
+        border-color 0.25s ease;
+    }
+
+    #instanceStatusBadge.hud-hidden {
+      opacity: 0;
+      transform: translateY(-16px);
+      pointer-events: none;
+    }
+
+    #instanceStatusBadge.state-online {
+      border-color: rgba(52, 211, 153, 0.45);
+    }
+
+    #instanceStatusBadge.state-checking {
+      border-color: rgba(251, 191, 36, 0.45);
+    }
+
+    #instanceStatusBadge.state-offline {
+      border-color: rgba(251, 113, 133, 0.45);
+    }
+
+    .instance-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      flex-shrink: 0;
+      background: #94a3b8;
+      box-shadow: 0 0 8px rgba(148, 163, 184, 0.55);
+      transition: background 0.22s ease, box-shadow 0.22s ease;
+    }
+
+    .instance-dot.checking {
+      background: #fbbf24;
+      box-shadow: 0 0 10px rgba(251, 191, 36, 0.9);
+      animation: statusPulse 1.15s ease-in-out infinite;
+    }
+
+    .instance-dot.online {
+      background: #34d399;
+      box-shadow: 0 0 10px rgba(52, 211, 153, 0.92);
+    }
+
+    .instance-dot.offline {
+      background: #fb7185;
+      box-shadow: 0 0 10px rgba(251, 113, 133, 0.9);
+    }
+
+    @keyframes statusPulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.45; transform: scale(0.84); }
+    }
+
+    .instance-meta {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 0;
+    }
+
+    .instance-primary {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      color: rgb(var(--c-rgb));
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .instance-primary .state-word {
+      font-weight: 600;
+    }
+
+    .instance-primary .state-word.online { color: #34d399; }
+    .instance-primary .state-word.checking { color: #fbbf24; }
+    .instance-primary .state-word.offline { color: #fb7185; }
+
+    .instance-secondary {
+      font-size: 9.5px;
+      letter-spacing: 0.04em;
+      color: rgba(203, 213, 225, 0.68);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    #recheckStartupBtn {
+      appearance: none;
+      width: 28px;
+      height: 28px;
+      border-radius: 999px;
+      border: 1px solid rgba(var(--p-rgb), 0.28);
+      background: rgba(12, 15, 28, 0.78);
+      color: rgba(226, 232, 245, 0.85);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: all 0.18s ease;
+    }
+
+    #recheckStartupBtn:hover:not(:disabled) {
+      border-color: rgba(var(--b-rgb), 0.82);
+      color: rgb(var(--c-rgb));
+      background: rgba(var(--p-rgb), 0.18);
+    }
+
+    #recheckStartupBtn:disabled {
+      opacity: 0.5;
+      cursor: wait;
+    }
+
+    #recheckStartupBtn.spinning svg {
+      animation: spin360 0.85s linear infinite;
+    }
+
+    @keyframes spin360 {
+      to { transform: rotate(360deg); }
+    }
+
+    /* =========================================================================
+       SENT & RECEIVED PAYLOAD INSPECTOR OVERLAY
+       ========================================================================= */
+    #payloadInspectorOverlay {
+      position: fixed;
+      inset: 0;
+      z-index: 40;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px 16px 104px;
+      background: rgba(2, 4, 10, 0.66);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.22s ease;
+    }
+
+    #payloadInspectorOverlay.open {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    #payloadInspectorPanel {
+      width: min(1040px, calc(100vw - 24px));
+      height: min(640px, calc(100vh - 136px));
+      display: flex;
+      flex-direction: column;
+      border-radius: 18px;
+      background: linear-gradient(
+        165deg,
+        rgba(9, 13, 24, 0.96),
+        rgba(4, 6, 14, 0.98)
+      );
+      border: 1px solid rgba(var(--p-rgb), 0.36);
+      box-shadow:
+        0 24px 64px rgba(0, 0, 0, 0.90),
+        0 0 36px rgba(var(--p-rgb), 0.14),
+        inset 0 0 20px rgba(var(--p-rgb), 0.05);
+      overflow: hidden;
+      transform: translateY(12px) scale(0.985);
+      transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+      user-select: text;
+      -webkit-user-select: text;
+    }
+
+    #payloadInspectorOverlay.open #payloadInspectorPanel {
+      transform: translateY(0) scale(1);
+    }
+
+    .payload-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+      padding: 12px 16px;
+      border-bottom: 1px solid rgba(var(--p-rgb), 0.24);
+      background: rgba(var(--p-rgb), 0.05);
+    }
+
+    .payload-title-group {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: rgb(var(--c-rgb));
+    }
+
+    .payload-count-text {
+      font-size: 10.5px;
+      font-weight: 400;
+      color: rgba(203, 213, 225, 0.65);
+    }
+
+    .payload-header-controls {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .payload-filter-group {
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+      padding: 2px;
+      border-radius: 999px;
+      background: rgba(4, 6, 14, 0.85);
+      border: 1px solid rgba(var(--p-rgb), 0.24);
+    }
+
+    .payload-filter-btn {
+      appearance: none;
+      border: none;
+      background: transparent;
+      color: rgba(203, 213, 225, 0.68);
+      font-family: var(--font-mono);
+      font-size: 10px;
+      letter-spacing: 0.06em;
+      padding: 4px 10px;
+      border-radius: 999px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.16s ease;
+    }
+
+    .payload-filter-btn:hover {
+      color: rgb(var(--c-rgb));
+    }
+
+    .payload-filter-btn.active {
+      background: rgba(var(--p-rgb), 0.28);
+      color: rgb(var(--c-rgb));
+    }
+
+    .payload-body {
+      flex: 1;
+      min-height: 0;
+      display: grid;
+      grid-template-columns: 280px 1fr;
+    }
+
+    #payloadList {
+      overflow-y: auto;
+      border-right: 1px solid rgba(var(--p-rgb), 0.18);
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .payload-list-item {
+      appearance: none;
+      width: 100%;
+      text-align: left;
+      padding: 10px 11px;
+      border-radius: 10px;
+      background: rgba(12, 16, 28, 0.65);
+      border: 1px solid rgba(var(--p-rgb), 0.16);
+      color: #e2e8f0;
+      font-family: var(--font-mono);
+      cursor: pointer;
+      transition: all 0.16s ease;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .payload-list-item:hover {
+      border-color: rgba(var(--b-rgb), 0.5);
+      background: rgba(var(--p-rgb), 0.10);
+    }
+
+    .payload-list-item.active {
+      border-color: rgba(var(--c-rgb), 0.72);
+      background: rgba(var(--p-rgb), 0.18);
+    }
+
+    .pli-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      font-size: 9.5px;
+      letter-spacing: 0.06em;
+    }
+
+    .pli-status {
+      font-weight: 700;
+    }
+    .pli-status.received { color: #34d399; }
+    .pli-status.sent, .pli-status.pending { color: #fbbf24; }
+    .pli-status.error, .pli-status.timeout { color: #fb7185; }
+    .pli-status.startup { color: rgb(var(--b-rgb)); }
+
+    .pli-time {
+      color: rgba(148, 163, 184, 0.75);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .pli-command {
+      font-size: 11.5px;
+      color: rgb(var(--c-rgb));
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .pli-meta {
+      font-size: 9.5px;
+      color: rgba(203, 213, 225, 0.56);
+    }
+
+    #payloadDetail {
+      overflow-y: auto;
+      padding: 14px;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      align-content: start;
+    }
+
+    .payload-pane {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      border-radius: 12px;
+      background: rgba(4, 6, 13, 0.85);
+      border: 1px solid rgba(var(--p-rgb), 0.22);
+      overflow: hidden;
+    }
+
+    .payload-pane-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 9px 12px;
+      border-bottom: 1px solid rgba(var(--p-rgb), 0.16);
+      background: rgba(var(--p-rgb), 0.05);
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      color: rgb(var(--c-rgb));
+    }
+
+    .payload-pane-sub {
+      padding: 6px 12px;
+      font-family: var(--font-mono);
+      font-size: 9.5px;
+      color: rgba(203, 213, 225, 0.62);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+      word-break: break-all;
+    }
+
+    .payload-json-pre {
+      margin: 0;
+      padding: 12px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      line-height: 1.48;
+      color: #e2e8f0;
+      white-space: pre-wrap;
+      word-break: break-word;
+      overflow-x: auto;
+      max-height: 440px;
+      overflow-y: auto;
+    }
+
+    .payload-empty-state {
+      grid-column: 1 / -1;
+      text-align: center;
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      color: rgba(203, 213, 225, 0.50);
+      padding: 48px 16px;
+    }
+
+    /* =========================================================================
        FLOATING HOLOGRAPHIC COMMAND BAR & LIVE TRANSCRIPT / RESPONSE HUD
        ========================================================================= */
     .hud-bottom-stack {
       position: fixed;
       left: 0;
       right: 0;
-      bottom: 16px;
+      bottom: 14px;
       z-index: 20;
       display: flex;
       flex-direction: column;
       align-items: center;
       gap: 9px;
-      padding: 0 14px;
+      padding: 0 12px;
       pointer-events: none;
       transition:
         opacity 0.34s cubic-bezier(0.22, 1, 0.36, 1),
@@ -310,7 +785,7 @@
     /* Translucent Ephemeral AI Response / Uplink Status Pill */
     #responseBanner {
       pointer-events: auto;
-      max-width: min(92vw, 700px);
+      max-width: min(94vw, 820px);
       padding: 9px 16px;
       border-radius: 14px;
       background: linear-gradient(
@@ -358,19 +833,24 @@
       box-shadow: 0 10px 28px rgba(0, 0, 0, 0.85);
     }
 
+    #responseBanner .reply-links {
+      justify-content: center;
+      margin-top: 6px;
+    }
+
     /* Main Glassmorphic Voice & Command Console */
     #commandDock {
       pointer-events: auto;
-      width: min(94vw, 700px);
+      width: min(96vw, 1180px);
       border-radius: 999px;
-      padding: 6px 8px 6px 8px;
+      padding: 6px 8px;
       display: flex;
       align-items: center;
-      gap: 8px;
+      gap: 7px;
       background: linear-gradient(
         165deg,
-        rgba(8, 11, 20, 0.78),
-        rgba(3, 5, 12, 0.90)
+        rgba(8, 11, 20, 0.82),
+        rgba(3, 5, 12, 0.92)
       );
       border: 1px solid rgba(var(--p-rgb), 0.32);
       box-shadow:
@@ -405,12 +885,52 @@
       box-shadow: 0 14px 36px rgba(0, 0, 0, 0.9);
     }
 
+    /* Segmented Control Groups (Left Voice Modes / Right Output Modes) */
+    .dock-segment-group {
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+      padding: 3px;
+      border-radius: 999px;
+      background: rgba(4, 6, 14, 0.78);
+      border: 1px solid rgba(var(--p-rgb), 0.24);
+      flex-shrink: 0;
+    }
+
+    .dock-seg-btn {
+      appearance: none;
+      border: 1px solid transparent;
+      background: transparent;
+      color: rgba(214, 222, 236, 0.68);
+      font-family: var(--font-mono);
+      font-size: 9.5px;
+      font-weight: 600;
+      letter-spacing: 0.06em;
+      padding: 6px 9px;
+      border-radius: 999px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .dock-seg-btn:hover {
+      color: rgb(var(--c-rgb));
+      background: rgba(var(--p-rgb), 0.12);
+    }
+
+    .dock-seg-btn.active {
+      background: linear-gradient(135deg, rgba(var(--p-rgb), 0.42), rgba(var(--b-rgb), 0.22));
+      border-color: rgba(var(--c-rgb), 0.72);
+      color: rgb(var(--c-rgb));
+      box-shadow: 0 0 12px rgba(var(--p-rgb), 0.30);
+    }
+
     /* Prominent Speak Pill Button (Mic + Label) */
     #speakBtn {
       position: relative;
       appearance: none;
-      height: 40px;
-      padding: 0 14px 0 12px;
+      height: 38px;
+      padding: 0 13px 0 11px;
       border-radius: 999px;
       border: 1px solid rgba(var(--p-rgb), 0.50);
       background: radial-gradient(
@@ -421,24 +941,25 @@
       );
       color: rgb(var(--c-rgb));
       font-family: var(--font-mono);
-      font-size: 11px;
+      font-size: 10.5px;
       font-weight: 700;
-      letter-spacing: 0.10em;
+      letter-spacing: 0.09em;
       text-transform: uppercase;
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      gap: 7px;
+      gap: 6px;
       cursor: pointer;
       white-space: nowrap;
       flex-shrink: 0;
-      transition: all 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+      touch-action: none;
+      transition: all 0.20s cubic-bezier(0.22, 1, 0.36, 1);
     }
 
     #speakBtn:hover {
       border-color: rgba(var(--c-rgb), 0.90);
       box-shadow: 0 0 18px rgba(var(--p-rgb), 0.48);
-      transform: scale(1.03);
+      transform: scale(1.02);
     }
 
     #speakBtn.mic-active {
@@ -467,15 +988,15 @@
     /* Live Transcript / Prompt Text Input */
     #commandInput {
       flex: 1;
-      min-width: 0;
+      min-width: 120px;
       appearance: none;
       background: transparent;
       border: none;
       outline: none;
       color: rgb(var(--c-rgb));
       font-family: var(--font-mono);
-      font-size: 13px;
-      letter-spacing: 0.05em;
+      font-size: 12.5px;
+      letter-spacing: 0.04em;
       padding: 8px 6px;
       caret-color: rgb(var(--b-rgb));
       user-select: text;
@@ -484,8 +1005,8 @@
 
     #commandInput::placeholder {
       color: rgba(203, 213, 225, 0.46);
-      letter-spacing: 0.08em;
-      font-size: 11.5px;
+      letter-spacing: 0.05em;
+      font-size: 11px;
     }
 
     /* Send / Enter Button */
@@ -523,7 +1044,15 @@
       flex-shrink: 0;
     }
 
-    /* Compact Clean / Process Mode Switch */
+    .dock-utility-group {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      flex-shrink: 0;
+    }
+
+    /* Compact Payloads & Clean / Process Mode Switches */
+    #payloadsBtn,
     #modeToggleBtn {
       appearance: none;
       display: inline-flex;
@@ -531,13 +1060,13 @@
       gap: 5px;
       background: rgba(12, 15, 28, 0.72);
       border: 1px solid rgba(var(--p-rgb), 0.26);
-      color: rgba(226, 232, 245, 0.76);
+      color: rgba(226, 232, 245, 0.80);
       font-family: var(--font-mono);
       font-size: 9.5px;
       font-weight: 600;
-      letter-spacing: 0.12em;
+      letter-spacing: 0.08em;
       text-transform: uppercase;
-      padding: 7px 11px;
+      padding: 7px 10px;
       border-radius: 999px;
       cursor: pointer;
       white-space: nowrap;
@@ -545,12 +1074,14 @@
       transition: all 0.2s ease;
     }
 
+    #payloadsBtn:hover,
     #modeToggleBtn:hover {
       border-color: rgba(var(--b-rgb), 0.7);
       color: rgb(var(--c-rgb));
       background: rgba(var(--p-rgb), 0.16);
     }
 
+    #payloadsBtn.active,
     #modeToggleBtn.mode-process {
       background: linear-gradient(135deg, rgba(var(--p-rgb), 0.34), rgba(var(--b-rgb), 0.16));
       border-color: rgba(var(--c-rgb), 0.82);
@@ -558,21 +1089,98 @@
       box-shadow: 0 0 14px rgba(var(--p-rgb), 0.38);
     }
 
-    /* Responsive Mobile Adjustments */
+    .payload-count-num {
+      font-variant-numeric: tabular-nums;
+      opacity: 0.85;
+    }
+
+    /* Responsive Tablet & Mobile Reflow */
+    @media (max-width: 1120px) {
+      #commandDock {
+        flex-wrap: wrap;
+        border-radius: 20px;
+        padding: 8px;
+        justify-content: center;
+        gap: 6px;
+        max-width: 780px;
+      }
+      .dock-row-main {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        width: 100%;
+        order: 1;
+      }
+      #voiceModeGroup {
+        order: 2;
+      }
+      #outputModeGroup {
+        order: 3;
+      }
+      .dock-utility-group {
+        order: 4;
+      }
+      .v-divider {
+        display: none;
+      }
+      #commandInput {
+        min-width: 0;
+        width: 100%;
+      }
+    }
+
+    @media (min-width: 1121px) {
+      .dock-row-main {
+        display: contents;
+      }
+      #voiceModeGroup { order: 1; }
+      #speakBtn { order: 2; }
+      #commandInput { order: 3; }
+      #sendBtn { order: 4; }
+      .div-right { order: 5; }
+      #outputModeGroup { order: 6; }
+      .div-util { order: 7; }
+      .dock-utility-group { order: 8; }
+    }
+
+    @media (max-width: 820px) {
+      .payload-body {
+        grid-template-columns: 1fr;
+        grid-template-rows: 170px 1fr;
+      }
+      #payloadList {
+        border-right: none;
+        border-bottom: 1px solid rgba(var(--p-rgb), 0.18);
+      }
+      #payloadDetail {
+        grid-template-columns: 1fr;
+      }
+    }
+
     @media (max-width: 640px) {
-      #processChatPanel {
+      #instanceStatusBadge {
         top: 10px;
+        left: 10px;
+        padding: 6px 10px;
+        gap: 8px;
+        max-width: calc(100vw - 20px);
+      }
+      #processChatPanel {
+        top: 66px;
         right: 10px;
         left: 10px;
-        bottom: 84px;
+        bottom: 132px;
         width: auto;
+      }
+      .chat-panel-header {
+        flex-wrap: wrap;
       }
       .hud-bottom-stack {
         bottom: 10px;
-        padding: 0 10px;
+        padding: 0 8px;
       }
       #commandDock {
-        padding: 5px 6px;
+        padding: 7px;
         gap: 6px;
       }
       #speakBtn {
@@ -588,91 +1196,193 @@
         font-size: 12px;
         padding: 6px 4px;
       }
+      .dock-seg-btn {
+        font-size: 8.8px;
+        padding: 5px 7px;
+      }
+      #payloadsBtn,
       #modeToggleBtn {
         font-size: 8.6px;
         padding: 6px 8px;
       }
+      #payloadInspectorOverlay {
+        padding: 10px 10px 134px;
+      }
+      #payloadInspectorPanel {
+        width: calc(100vw - 16px);
+        height: calc(100vh - 150px);
+      }
     }
   </style>
-</head>
+<script src="/_aistudio-iframe.js?v=b4dec409"></script></head>
 <!-- =========================================================================
      HTML-LEVEL CONFIGURATION:
-       data-theme        : neon_orange | arc_cyan | ultron_crimson | sovereign_gold
-                           neural_violet | matrix_emerald | arctic_white | solar_plasma
-       data-idle-timeout : Seconds of inactivity before transitioning to IDLE (e.g. 30)
-       data-api-url      : Django MQTT dispatch endpoint (/api/command/)
-       data-api-timeout  : API reachability timeout in ms before DEAD state
-       data-output-mode  : Default requested output mode (TEXT | BOTH | VOICE)
-       data-user         : User identifier sent in MQTT payload ("Sanjay")
+       data-theme             : neon_orange | arc_cyan | ultron_crimson | sovereign_gold
+                                neural_violet | matrix_emerald | arctic_white | solar_plasma
+       data-idle-timeout      : Seconds of inactivity before transitioning to IDLE (e.g. 30)
+       data-api-url           : Django View endpoint that returns EMQX config & encrypted payload
+       data-decrypt-url       : Django View endpoint that decrypts Fernet MQTT replies
+       data-api-timeout       : Django View fetch timeout in ms before error state
+       data-mqtt-timeout      : Timeout in ms waiting for an EMQX reply matching instance_id
+       data-source            : Instance source identifier echoed end-to-end (e.g. "Aura")
+       data-channel           : Meta.channel value ("web_ui" | "mobile" | "cli")
+       data-lang              : Meta.lang / speech recognition language (e.g. "en-US")
+       data-output-mode       : Default Meta.output_type ("text" | "text-audio" | "audio")
+       data-output-both-token : Payload token for Text-Audio (default "text-audio")
+       data-user              : User identifier sent to Django View ("Sanjay")
+       data-startup-check     : Run automatic health_check on refresh ("true" | "false")
+       data-startup-phrase    : Ping command sent on refresh (default "Abraka" -> expects "Dabra")
      ========================================================================= -->
 <body
   data-theme="neon_orange"
   data-idle-timeout="30"
   data-api-url="/api/command/"
+  data-decrypt-url="/api/decrypt-reply/"
   data-api-timeout="15000"
-  data-output-mode="TEXT"
+  data-mqtt-timeout="60000"
+  data-source="Aura"
+  data-channel="web_ui"
+  data-lang="en-US"
+  data-output-mode="text"
+  data-output-both-token="text-audio"
   data-user="Sanjay"
+  data-startup-check="true"
+  data-startup-phrase="Abraka"
 >
 
   <!-- FULL-SCREEN HIGH-DPI HOLOGRAPHIC SOLAR NEURAL-AURA CANVAS -->
   <canvas id="aiCanvas" aria-label="J.A.R.V.I.S. Solar Neural-Aura Holographic AI Core"></canvas>
 
+  <!-- TOP-LEFT STARTUP CHECK & INSTANCE ONLINE STATUS BADGE -->
+  <div id="instanceStatusBadge" class="state-checking" role="status" aria-live="polite" title="Startup Instance Health Check">
+    <span id="instanceDot" class="instance-dot checking" aria-hidden="true"></span>
+    <div class="instance-meta">
+      <div class="instance-primary">
+        <span id="instanceNameText">Aura</span>
+        <span aria-hidden="true"> · </span>
+        <span id="instanceStateText" class="state-word checking">CHECKING</span>
+      </div>
+      <div id="instanceOriginText" class="instance-secondary">Health check: Abraka</div>
+    </div>
+    <button type="button" id="recheckStartupBtn" title="Re-run health check (Abraka → Dabra)" aria-label="Re-run startup check">
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M21 12a9 9 0 1 1-2.64-6.36"></path>
+        <polyline points="21 3 21 9 15 9"></polyline>
+      </svg>
+    </button>
+  </div>
+
   <!-- PROCESS MODE CHAT & CONTRACT LOG PANEL (SHOWN ONLY WHEN PROCESS MODE IS ON) -->
   <aside id="processChatPanel" aria-label="Process Mode Chat Log">
     <div class="chat-panel-header">
       <div class="chat-panel-title">
-        <span class="chat-panel-dot"></span>
+        <span id="mqttStatusDot" class="chat-panel-dot" title="MQTT Disconnected"></span>
         <span>AURA // MQTT</span>
-        <span id="chatIdBadge" class="chat-id-badge">CHAT #----</span>
+        <span id="chatIdBadge" class="chat-id-badge">INST Aura</span>
       </div>
       <div class="chat-panel-actions">
+        <button type="button" id="openPayloadsFromPanelBtn" class="panel-chip-btn" title="Open Sent &amp; Received Payload Inspector">Payloads</button>
         <button type="button" id="toggleJsonBtn" class="panel-chip-btn" title="Show/Hide Raw Core JSON">JSON</button>
         <button type="button" id="newChatBtn" class="panel-chip-btn" title="Generate New 4-Digit Chat ID">New ID</button>
+        <button type="button" id="disconnectMqttBtn" class="panel-chip-btn" title="Disconnect EMQX WebSocket" disabled>Drop</button>
         <button type="button" id="clearChatBtn" class="panel-chip-btn" title="Clear Chat History">Clear</button>
       </div>
     </div>
     <div id="processChatLog">
-      <div class="chat-empty">Click Speak or type a command. Payload dispatches to EMQX with a 4-digit Chat ID.</div>
+      <div class="chat-empty">Click Speak or type a command. Django View builds the payload &amp; browser publishes directly to EMQX Cloud.</div>
     </div>
   </aside>
 
-  <!-- ULTRA-MINIMAL FLOATING VOICE / TRANSCRIPT / API COMMAND HUD (TOGGLE WITH 'H') -->
+  <!-- SENT & RECEIVED PAYLOAD INSPECTOR OVERLAY -->
+  <div id="payloadInspectorOverlay" role="dialog" aria-modal="true" aria-labelledby="payloadInspectorTitle" aria-hidden="true">
+    <div id="payloadInspectorPanel">
+      <div class="payload-header">
+        <div class="payload-title-group">
+          <span id="payloadInspectorTitle">Payloads</span>
+          <span id="payloadCountText" class="payload-count-text">0 entries</span>
+        </div>
+        <div class="payload-header-controls">
+          <div class="payload-filter-group" role="tablist" aria-label="Filter payload records">
+            <button type="button" class="payload-filter-btn active" data-filter="all">All</button>
+            <button type="button" class="payload-filter-btn" data-filter="sent">Sent</button>
+            <button type="button" class="payload-filter-btn" data-filter="received">Received</button>
+            <button type="button" class="payload-filter-btn" data-filter="startup">Startup</button>
+          </div>
+          <button type="button" id="clearPayloadsBtn" class="panel-chip-btn" title="Clear Payload History">Clear</button>
+          <button type="button" id="closePayloadsBtn" class="panel-chip-btn" title="Close Payload Inspector (Esc)" aria-label="Close Payload Inspector">Close</button>
+        </div>
+      </div>
+      <div class="payload-body">
+        <div id="payloadList" aria-label="Recorded payload transactions"></div>
+        <div id="payloadDetail" aria-label="Selected payload JSON details"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- FLOATING VOICE / TRANSCRIPT / API COMMAND HUD (TOGGLE WITH 'H') -->
   <div id="hudBottomStack" class="hud-bottom-stack">
     <div id="responseBanner" role="status" aria-live="polite"></div>
 
     <div id="commandDock" role="region" aria-label="J.A.R.V.I.S. Voice and Command Interface">
-      <!-- Speak Trigger: Listens on Mic, transcribes live, and sends to Django on completion -->
-      <button type="button" id="speakBtn" title="Click Speak to listen via Microphone and send to Aura" aria-label="Speak Command via Microphone">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"></path>
-          <path d="M19 10v2a7 7 0 0 1-14 0v-2"></path>
-          <line x1="12" y1="19" x2="12" y2="22"></line>
-        </svg>
-        <span id="speakBtnLabel">Speak</span>
-      </button>
+      <!-- LEFT: 3 Voice Input Mode Settings (Hold & Speak | Speak & Auto Enter | Speak & Type) -->
+      <div id="voiceModeGroup" class="dock-segment-group" role="radiogroup" aria-label="Voice input mode">
+        <button type="button" class="dock-seg-btn" data-voice-mode="hold" role="radio" aria-checked="false" title="Hold &amp; Speak: hold the Speak button while talking, release to send">Hold</button>
+        <button type="button" class="dock-seg-btn active" data-voice-mode="auto" role="radio" aria-checked="true" title="Speak &amp; Auto Enter: click once and auto-send when speech ends">Auto</button>
+        <button type="button" class="dock-seg-btn" data-voice-mode="type" role="radio" aria-checked="false" title="Speak &amp; Type: transcribe into input box without auto-sending">Type</button>
+      </div>
 
-      <!-- Live Writing / Speech Transcript Display & Input -->
-      <input
-        id="commandInput"
-        type="text"
-        autocomplete="off"
-        spellcheck="false"
-        placeholder="Click Speak to talk or type here — press Enter to send..."
-        aria-label="Live Voice Transcript and Command Input"
-      />
+      <!-- Main Input Row (Grouped for Mobile Wrap, Flat on Desktop via display:contents) -->
+      <div class="dock-row-main">
+        <!-- Speak Trigger -->
+        <button type="button" id="speakBtn" title="Speak Command via Microphone" aria-label="Speak Command via Microphone">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"></path>
+            <path d="M19 10v2a7 7 0 0 1-14 0v-2"></path>
+            <line x1="12" y1="19" x2="12" y2="22"></line>
+          </svg>
+          <span id="speakBtnLabel">Speak</span>
+        </button>
 
-      <!-- Enter / Transmit Trigger -->
-      <button type="button" id="sendBtn" title="Transmit to Django / EMQX (Enter)" aria-label="Send Command">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <line x1="22" y1="2" x2="11" y2="13"></line>
-          <polygon points="22 2 15 22 11 13 2 9 22 2"></polygon>
-        </svg>
-      </button>
+        <!-- Live Writing / Speech Transcript Display & Input -->
+        <input
+          id="commandInput"
+          type="text"
+          autocomplete="off"
+          spellcheck="false"
+          placeholder="Click Speak to talk or type here — press Enter to send..."
+          aria-label="Live Voice Transcript and Command Input"
+        />
 
-      <div class="v-divider" aria-hidden="true"></div>
+        <!-- Enter / Transmit Trigger -->
+        <button type="button" id="sendBtn" title="Prepare via Django &amp; Publish to EMQX (Enter)" aria-label="Send Command">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="22" y1="2" x2="11" y2="13"></line>
+            <polygon points="22 2 15 22 11 13 2 9 22 2"></polygon>
+          </svg>
+        </button>
+      </div>
 
-      <!-- Clean / Process Mode Switch -->
-      <button type="button" id="modeToggleBtn" title="Toggle Clean / Process Mode & Chat Log (M)">Clean</button>
+      <div class="v-divider div-right" aria-hidden="true"></div>
+
+      <!-- RIGHT: 3 Output Payload Mode Settings (Text | Text-Audio | Audio) -->
+      <div id="outputModeGroup" class="dock-segment-group" role="radiogroup" aria-label="Output payload mode">
+        <button type="button" class="dock-seg-btn active" data-output-mode="text" role="radio" aria-checked="true" title="Output payload Meta.output_type: text">Text</button>
+        <button type="button" class="dock-seg-btn" data-output-mode="text-audio" role="radio" aria-checked="false" title="Output payload Meta.output_type: text-audio">Text-Audio</button>
+        <button type="button" class="dock-seg-btn" data-output-mode="audio" role="radio" aria-checked="false" title="Output payload Meta.output_type: audio">Audio</button>
+      </div>
+
+      <div class="v-divider div-util" aria-hidden="true"></div>
+
+      <div class="dock-utility-group">
+        <!-- Sent / Received Payloads Inspector Button -->
+        <button type="button" id="payloadsBtn" title="Inspect Sent and Received Payloads" aria-label="Inspect Sent and Received Payloads">
+          <span>Payloads</span>
+          <span id="payloadsCountNum" class="payload-count-num"></span>
+        </button>
+
+        <!-- Clean / Process Mode Switch -->
+        <button type="button" id="modeToggleBtn" title="Toggle Clean / Process Mode &amp; Chat Log (M)">Clean</button>
+      </div>
     </div>
   </div>
 
@@ -688,9 +1398,17 @@
         theme: (bodyDataset.theme || 'neon_orange').trim().toLowerCase(),
         idleTimeoutSec: Math.max(5, parseFloat(bodyDataset.idleTimeout) || 30),
         apiUrl: (bodyDataset.apiUrl || '/api/command/').trim(),
+        decryptUrl: (bodyDataset.decryptUrl || '/api/decrypt-reply/').trim(),
         apiTimeoutMs: Math.max(1000, parseInt(bodyDataset.apiTimeout, 10) || 15000),
-        outputMode: (bodyDataset.outputMode || 'TEXT').trim().toUpperCase(),
-        user: (bodyDataset.user || 'Sanjay').trim()
+        mqttTimeoutMs: Math.max(5000, parseInt(bodyDataset.mqttTimeout, 10) || 60000),
+        source: (bodyDataset.source || 'Aura').trim(),
+        channel: (bodyDataset.channel || 'web_ui').trim().toLowerCase(),
+        lang: (bodyDataset.lang || 'en-US').trim(),
+        outputMode: (bodyDataset.outputMode || 'text').trim().toLowerCase(),
+        outputBothToken: (bodyDataset.outputBothToken || 'text-audio').trim().toLowerCase(),
+        user: (bodyDataset.user || 'Sanjay').trim(),
+        startupCheck: String(bodyDataset.startupCheck || 'true').trim().toLowerCase() !== 'false',
+        startupPhrase: (bodyDataset.startupPhrase || 'Abraka').trim()
       };
 
       // --------------------------------------------------------------------------
@@ -712,6 +1430,28 @@
       const toggleJsonBtn = document.getElementById('toggleJsonBtn');
       const newChatBtn = document.getElementById('newChatBtn');
       const clearChatBtn = document.getElementById('clearChatBtn');
+      const mqttStatusDot = document.getElementById('mqttStatusDot');
+      const disconnectMqttBtn = document.getElementById('disconnectMqttBtn');
+
+      // New DOM references: Voice modes, Output modes, Startup Badge, Payload Inspector
+      const voiceModeButtons = Array.from(document.querySelectorAll('#voiceModeGroup .dock-seg-btn'));
+      const outputModeButtons = Array.from(document.querySelectorAll('#outputModeGroup .dock-seg-btn'));
+      const instanceStatusBadge = document.getElementById('instanceStatusBadge');
+      const instanceDot = document.getElementById('instanceDot');
+      const instanceNameText = document.getElementById('instanceNameText');
+      const instanceStateText = document.getElementById('instanceStateText');
+      const instanceOriginText = document.getElementById('instanceOriginText');
+      const recheckStartupBtn = document.getElementById('recheckStartupBtn');
+      const payloadsBtn = document.getElementById('payloadsBtn');
+      const payloadsCountNum = document.getElementById('payloadsCountNum');
+      const openPayloadsFromPanelBtn = document.getElementById('openPayloadsFromPanelBtn');
+      const payloadInspectorOverlay = document.getElementById('payloadInspectorOverlay');
+      const payloadCountText = document.getElementById('payloadCountText');
+      const payloadList = document.getElementById('payloadList');
+      const payloadDetail = document.getElementById('payloadDetail');
+      const payloadFilterButtons = Array.from(document.querySelectorAll('.payload-filter-btn'));
+      const clearPayloadsBtn = document.getElementById('clearPayloadsBtn');
+      const closePayloadsBtn = document.getElementById('closePayloadsBtn');
 
       // --------------------------------------------------------------------------
       // CSRF COOKIE HELPER FOR DJANGO POST REQUESTS
@@ -958,9 +1698,35 @@
         supported: Boolean(window.SpeechRecognition || window.webkitSpeechRecognition),
         recognition: null,
         active: false,
+        mode: 'auto', // 'hold' | 'auto' | 'type'
         finalTranscript: '',
+        baseDraft: '',
         capturedVoiceForDraft: false,
-        autoSendOnEnd: true
+        autoSendOnEnd: true,
+        holdPointerDown: false,
+        holdPendingSend: false,
+        holdStopTimer: null,
+        suppressNextClick: false
+      };
+
+      // Startup Check & Instance Identity State (health_check: Abraka -> Dabra)
+      const startupState = {
+        inFlight: false,
+        status: 'checking', // 'checking' | 'online' | 'offline'
+        instanceName: HTML_CONFIG.source || 'Aura',
+        origin: 'Local PC',
+        lastLatencyMs: 0,
+        lastCheckedAt: null,
+        lastNote: `Health check: ${HTML_CONFIG.startupPhrase}`
+      };
+
+      // Sent & Received Payload History Store
+      const payloadStore = {
+        records: [],
+        selectedId: null,
+        filter: 'all',
+        isOpen: false,
+        seq: 0
       };
 
       // Cinematic ~3.0-second multi-stage Wake / Reload Init sequence
@@ -1029,8 +1795,52 @@
       // --------------------------------------------------------------------------
       // PROCESS MODE CHAT PANEL & CHAT ID BADGE HELPERS
       // --------------------------------------------------------------------------
+      function parseSafeLinks(rawLink) {
+        if (!rawLink) return [];
+        const rawItems = Array.isArray(rawLink)
+          ? rawLink
+          : String(rawLink).split(/[,\n]+/);
+        const seen = new Set();
+        const links = [];
+        for (let i = 0; i < rawItems.length; i++) {
+          const candidate = String(rawItems[i] || '').trim().replace(/[);]+$/, '');
+          if (!candidate) continue;
+          try {
+            const parsed = new URL(candidate);
+            if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') continue;
+            const href = parsed.toString();
+            if (seen.has(href)) continue;
+            seen.add(href);
+            const label = parsed.hostname + (parsed.pathname && parsed.pathname !== '/' ? parsed.pathname : '');
+            links.push({ href, label: label.length > 42 ? label.slice(0, 39) + '...' : label });
+          } catch (_) {}
+        }
+        return links;
+      }
+
+      function createLinksRow(links) {
+        if (!links || !links.length) return null;
+        const row = document.createElement('div');
+        row.className = 'reply-links';
+        links.forEach(({ href, label }) => {
+          const a = document.createElement('a');
+          a.className = 'reply-link-chip';
+          a.href = href;
+          a.target = '_blank';
+          a.rel = 'noopener noreferrer';
+          a.textContent = label;
+          a.title = href;
+          row.appendChild(a);
+        });
+        return row;
+      }
+
       function updateChatIdBadge() {
-        chatIdBadge.textContent = apiState.chatId ? `CHAT #${apiState.chatId}` : 'CHAT #----';
+        if (apiState.chatId) {
+          chatIdBadge.textContent = `CHAT #${apiState.chatId}`;
+        } else {
+          chatIdBadge.textContent = `INST ${startupState.instanceName || HTML_CONFIG.source || 'Aura'}`;
+        }
       }
 
       function syncProcessChatVisibility() {
@@ -1054,8 +1864,9 @@
 
         const meta = document.createElement('div');
         meta.className = 'chat-meta';
-        const tags = [HTML_CONFIG.user.toUpperCase(), modality];
+        const tags = [HTML_CONFIG.user.toUpperCase(), String(modality || 'text').toUpperCase()];
         if (chatId) tags.push(`CHAT #${chatId}`);
+        else tags.push(HTML_CONFIG.source);
         tags.forEach((label) => {
           const pill = document.createElement('span');
           pill.className = 'meta-pill';
@@ -1070,21 +1881,33 @@
 
       function appendBotChat(coreData) {
         clearEmptyPlaceholder();
-        const isError = coreData.status === 'ERROR' || coreData.route === 'ERROR';
+        const isError =
+          coreData.status === 'ERROR' ||
+          coreData.route === 'ERROR' ||
+          coreData.route === 'EMQX_ERR' ||
+          coreData.route === 'DECRYPT_ERR';
         const item = document.createElement('div');
         item.className = isError ? 'chat-item bot is-error' : 'chat-item bot';
 
         const textEl = document.createElement('div');
-        textEl.textContent = coreData.error
+        textEl.textContent = coreData.error && coreData.response && !String(coreData.response).includes(coreData.error)
           ? `${coreData.response} (${coreData.error})`
-          : coreData.response;
+          : (coreData.response || coreData.error || 'Aura returned an empty response.');
         item.appendChild(textEl);
+
+        const safeLinks = parseSafeLinks(coreData.link);
+        const linksEl = createLinksRow(safeLinks);
+        if (linksEl) {
+          item.appendChild(linksEl);
+        }
 
         const meta = document.createElement('div');
         meta.className = 'chat-meta';
 
         const pills = [
-          { text: `CHAT #${coreData.chat_id || '----'}`, cls: 'route-XXX' },
+          coreData.chat_id
+            ? { text: `CHAT #${coreData.chat_id}`, cls: 'route-XXX' }
+            : { text: `INST ${coreData.source || startupState.instanceName || HTML_CONFIG.source}`, cls: 'route-XXX' },
           { text: `ID:${coreData.request_id || '----'}` },
           { text: coreData.route || 'UNKNOWN', cls: `route-${coreData.route || 'XXX'}` },
           { text: coreData.status || 'SUCCESS', cls: isError ? 'route-ERROR' : '' },
@@ -1627,12 +2450,13 @@
           ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
           cx = width * 0.5;
-          cy = height * (dockVisible ? (height < 640 ? 0.40 : 0.435) : 0.5);
+          const dockExtra = width <= 1120 ? 54 : 0;
+          cy = height * (dockVisible ? (height < 640 ? 0.37 : (width <= 1120 ? 0.40 : 0.435)) : 0.5);
 
-          const availH = dockVisible ? height - 130 : height - 24;
+          const availH = dockVisible ? height - (136 + dockExtra) : height - 24;
           const horizBudget = (width - 28) * 0.46;
-          const vertBudget = Math.max(115, availH * 0.445);
-          baseRadius = clamp(Math.min(horizBudget, vertBudget), 98, 330);
+          const vertBudget = Math.max(108, availH * 0.445);
+          baseRadius = clamp(Math.min(horizBudget, vertBudget), 92, 330);
         } catch (err) {
           console.error('Canvas resize error:', err);
         }
@@ -2627,8 +3451,11 @@
 
         const rightLines = [
           customWingData.right.header || 'UPLINK // MQTT',
+          `INST: ${startupState.instanceName} (${startupState.status.toUpperCase()})`,
           `API: ${apiState.status}`,
-          `CHAT: #${apiState.chatId || '----'} [${apiState.lastRequestId}]`,
+          apiState.chatId
+            ? `CHAT: #${apiState.chatId} [${apiState.lastRequestId}]`
+            : `REQ: [${apiState.lastRequestId}]`,
           `PING: ${apiState.lastLatencyMs > 0 ? apiState.lastLatencyMs + 'ms' : '--'}`
         ];
 
@@ -2805,10 +3632,15 @@
       }
 
       // --------------------------------------------------------------------------
-      // UI BANNER, COMMAND DOCK SYNC, SPEECH RECOGNITION & DJANGO API UPLINK
+      // UI BANNER, COMMAND DOCK SYNC & WEB SPEECH RECOGNITION
       // --------------------------------------------------------------------------
-      function showBanner(text, durationSec = 7, isDeadStyle = false) {
+      function showBanner(text, durationSec = 7, isDeadStyle = false, links = null) {
         responseBanner.textContent = text;
+        const safeLinks = parseSafeLinks(links);
+        const linksEl = createLinksRow(safeLinks);
+        if (linksEl) {
+          responseBanner.appendChild(linksEl);
+        }
         responseBanner.classList.toggle('banner-dead', Boolean(isDeadStyle));
         responseBanner.classList.add('banner-visible');
         apiState.bannerTimer = durationSec;
@@ -2819,14 +3651,481 @@
         apiState.bannerTimer = 0;
       }
 
+      // --------------------------------------------------------------------------
+      // VOICE MODE (HOLD / AUTO / TYPE) & OUTPUT MODE (text / text-audio / audio)
+      // --------------------------------------------------------------------------
+      const STORAGE_KEYS = {
+        voiceMode: 'jarvis_voice_mode',
+        outputMode: 'jarvis_output_mode'
+      };
+
+      function normalizeVoiceModeValue(raw) {
+        const val = String(raw || '').trim().toLowerCase();
+        if (val === 'hold' || val === 'hold_speak' || val === 'ptt') return 'hold';
+        if (val === 'type' || val === 'speak_type' || val === 'dictate') return 'type';
+        return 'auto';
+      }
+
+      function normalizeInputTypeValue(raw) {
+        const val = String(raw || '').trim().toLowerCase();
+        if (val === 'voice' || val === 'audio' || val === 'mic') return 'audio';
+        return 'text';
+      }
+
+      function normalizeOutputModeValue(raw) {
+        const val = String(raw || '').trim().toLowerCase().replace(/[_\s]+/g, '-');
+        if (val === 'audio' || val === 'voice') return 'audio';
+        if (val === 'text-audio' || val === 'both' || val === 'text+audio') return 'text-audio';
+        return 'text';
+      }
+
+      function getPayloadOutputToken(modeKey) {
+        if (modeKey === 'text-audio') return HTML_CONFIG.outputBothToken || 'text-audio';
+        if (modeKey === 'audio') return 'audio';
+        return 'text';
+      }
+
+      function shouldSpeakForOutput(outputVal) {
+        const val = String(outputVal || '').trim().toLowerCase().replace(/[_\s]+/g, '-');
+        return val === 'audio' || val === 'voice' || val === 'text-audio' || val === 'both' || val === 'text+audio';
+      }
+
+      function setVoiceMode(mode, persist = true) {
+        const next = normalizeVoiceModeValue(mode);
+        if (voiceState.mode !== next && voiceState.active) {
+          voiceState.autoSendOnEnd = false;
+          voiceState.holdPendingSend = false;
+          stopListening();
+          if (currentStateKey === 'listening') setState('normal');
+        }
+        voiceState.mode = next;
+        voiceModeButtons.forEach((btn) => {
+          const isActive = btn.dataset.voiceMode === next;
+          btn.classList.toggle('active', isActive);
+          btn.setAttribute('aria-checked', String(isActive));
+        });
+        if (persist) {
+          try { localStorage.setItem(STORAGE_KEYS.voiceMode, next); } catch (_) {}
+        }
+        syncCommandDockUI();
+      }
+
+      function setOutputMode(rawMode, persist = true) {
+        const canonical = normalizeOutputModeValue(rawMode);
+        HTML_CONFIG.outputMode = getPayloadOutputToken(canonical);
+        outputModeButtons.forEach((btn) => {
+          const isActive = btn.dataset.outputMode === canonical;
+          btn.classList.toggle('active', isActive);
+          btn.setAttribute('aria-checked', String(isActive));
+        });
+        if (persist) {
+          try { localStorage.setItem(STORAGE_KEYS.outputMode, canonical); } catch (_) {}
+        }
+      }
+
+      // --------------------------------------------------------------------------
+      // STARTUP CHECK (Call_type: "health_check", Abraka -> Dabra) & BADGE
+      // --------------------------------------------------------------------------
+      function isStartupPhraseCommand(text) {
+        const norm = String(text || '').trim().toLowerCase().replace(/\s+/g, '');
+        const cfg = String(HTML_CONFIG.startupPhrase || 'Abraka').trim().toLowerCase().replace(/\s+/g, '');
+        return norm === cfg || norm === 'abraka' || norm === 'abrakadabra' || norm === 'abracadabra';
+      }
+
+      function parseStartupReplyData(reply, sentCommand) {
+        if (!reply || typeof reply !== 'object') {
+          return {
+            online: false,
+            instanceName: startupState.instanceName || HTML_CONFIG.source || 'Aura',
+            origin: 'Local PC',
+            summary: 'No valid response payload received.'
+          };
+        }
+        const pick = (keys) => {
+          for (let i = 0; i < keys.length; i++) {
+            const v = reply[keys[i]];
+            if (typeof v === 'string' && v.trim()) return v.trim();
+          }
+          return null;
+        };
+        const statusRaw = (pick(['status']) || '').toUpperCase();
+        const isError = statusRaw === 'ERROR' || statusRaw === 'OFFLINE' || statusRaw === 'FAIL';
+        const metaAi = reply.Meta && typeof reply.Meta === 'object' && typeof reply.Meta.ai === 'string'
+          ? reply.Meta.ai.trim()
+          : null;
+        const instanceName =
+          pick(['source', 'instance_name', 'instance', 'pc_name', 'hostname', 'host', 'node']) ||
+          metaAi ||
+          (pick(['instance_id']) ? pick(['instance_id']).slice(0, 8) : null) ||
+          HTML_CONFIG.source ||
+          'Aura';
+        const origin =
+          pick(['origin', 'from', 'machine', 'local_pc', 'hostname', 'host', 'location', 'client']) ||
+          'Local PC';
+        const responseText = pick(['response', 'message']) || '';
+        const isDabra = responseText.toLowerCase() === 'dabra';
+        const isHealthCheck =
+          String(reply.Call_type || '').toLowerCase() === 'health_check' ||
+          String(sentCommand || '').trim().toLowerCase() === 'abraka';
+
+        const online = !isError && (!isHealthCheck || isDabra);
+        const summary = isDabra
+          ? 'Abraka → Dabra'
+          : (responseText || (isError ? (pick(['error']) || 'Instance reported an error.') : 'Instance verified online.'));
+
+        return {
+          online,
+          instanceName,
+          origin,
+          summary
+        };
+      }
+
+      function renderInstanceBadge() {
+        const st = startupState.status;
+        instanceStatusBadge.classList.remove('state-checking', 'state-online', 'state-offline');
+        instanceStatusBadge.classList.add(`state-${st}`);
+
+        instanceDot.classList.remove('checking', 'online', 'offline');
+        instanceDot.classList.add(st);
+
+        instanceStateText.classList.remove('checking', 'online', 'offline');
+        instanceStateText.classList.add(st);
+
+        instanceNameText.textContent = startupState.instanceName || HTML_CONFIG.source || 'Aura';
+        instanceStateText.textContent = st === 'online' ? 'ONLINE' : st === 'checking' ? 'CHECKING' : 'OFFLINE';
+
+        if (st === 'online') {
+          const pingText = startupState.lastLatencyMs > 0 ? ` · ${startupState.lastLatencyMs}ms` : '';
+          instanceOriginText.textContent = `${startupState.lastNote || startupState.origin}${pingText}`;
+        } else if (st === 'checking') {
+          instanceOriginText.textContent = startupState.lastNote || `Health check: ${HTML_CONFIG.startupPhrase}...`;
+        } else {
+          instanceOriginText.textContent = startupState.lastNote || 'Unreachable · click retry';
+        }
+
+        recheckStartupBtn.disabled = startupState.inFlight;
+        recheckStartupBtn.classList.toggle('spinning', startupState.inFlight);
+        updateChatIdBadge();
+      }
+
+      function applyStartupIdentityFromReply(reply, latencyMs, sentCommand) {
+        const parsed = parseStartupReplyData(reply, sentCommand);
+        startupState.inFlight = false;
+        startupState.status = parsed.online ? 'online' : 'offline';
+        startupState.instanceName = parsed.instanceName;
+        startupState.origin = parsed.origin;
+        startupState.lastLatencyMs = latencyMs || 0;
+        startupState.lastCheckedAt = new Date().toLocaleTimeString();
+        startupState.lastNote = parsed.online
+          ? `${parsed.summary} · ${parsed.origin}`
+          : parsed.summary;
+        renderInstanceBadge();
+        return parsed;
+      }
+
+      // --------------------------------------------------------------------------
+      // SENT & RECEIVED PAYLOAD INSPECTOR STORE & RENDERER
+      // --------------------------------------------------------------------------
+      function redactViewResponse(data) {
+        if (!data || typeof data !== 'object') return data;
+        try {
+          const clone = JSON.parse(JSON.stringify(data));
+          if (clone.mqtt && typeof clone.mqtt === 'object' && 'password' in clone.mqtt && clone.mqtt.password) {
+            clone.mqtt.password = '••••••••';
+          }
+          if (clone.broker && typeof clone.broker === 'object' && 'password' in clone.broker && clone.broker.password) {
+            clone.broker.password = '••••••••';
+          }
+          return clone;
+        } catch (_) {
+          return data;
+        }
+      }
+
+      function updatePayloadCounts() {
+        const total = payloadStore.records.length;
+        payloadCountText.textContent = `${total} ${total === 1 ? 'entry' : 'entries'}`;
+        payloadsCountNum.textContent = total > 0 ? String(total) : '';
+      }
+
+      function createPayloadRecord(info) {
+        const id = `tx_${++payloadStore.seq}`;
+        const record = {
+          id,
+          createdAt: new Date().toLocaleTimeString(),
+          kind: info.isStartup ? 'STARTUP' : 'COMMAND',
+          isStartup: Boolean(info.isStartup),
+          status: 'SENT', // 'SENT' | 'RECEIVED' | 'TIMEOUT' | 'ERROR'
+          command: info.command || '',
+          chatId: info.chatId || null,
+          source: info.source || HTML_CONFIG.source,
+          instanceId: null,
+          apiUrl: info.apiUrl || HTML_CONFIG.apiUrl,
+          decryptUrl: info.decryptUrl || HTML_CONFIG.decryptUrl,
+          commandTopic: null,
+          responseTopic: null,
+          latencyMs: null,
+          sent: {
+            view_request: info.viewRequest || null,
+            mqtt_publish: null,
+            decrypt_request: null
+          },
+          received: {
+            view_response: null,
+            mqtt_reply_encrypted: null,
+            decrypted_reply: null,
+            mqtt_reply: null,
+            error: null
+          }
+        };
+        payloadStore.records.unshift(record);
+        if (payloadStore.records.length > 60) {
+          payloadStore.records.length = 60;
+        }
+        payloadStore.selectedId = record.id;
+        updatePayloadCounts();
+        if (payloadStore.isOpen) renderPayloadInspector();
+        return record;
+      }
+
+      function findPayloadRecordByInstanceId(instanceId) {
+        if (!instanceId) return null;
+        return payloadStore.records.find((r) => r.instanceId === instanceId) || null;
+      }
+
+      function updatePayloadRecord(record, patch) {
+        if (!record) return;
+        Object.assign(record, patch);
+        updatePayloadCounts();
+        if (payloadStore.isOpen) renderPayloadInspector();
+      }
+
+      function getFilteredPayloadRecords() {
+        const f = payloadStore.filter;
+        if (f === 'sent') {
+          return payloadStore.records.filter((r) => r.status === 'SENT' || Boolean(r.sent.mqtt_publish || r.sent.view_request));
+        }
+        if (f === 'received') {
+          return payloadStore.records.filter((r) => r.status === 'RECEIVED' || Boolean(r.received.decrypted_reply || r.received.mqtt_reply || r.received.view_response));
+        }
+        if (f === 'startup') {
+          return payloadStore.records.filter((r) => r.isStartup);
+        }
+        return payloadStore.records;
+      }
+
+      function createCopyBtn(getTextFn) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'panel-chip-btn';
+        btn.textContent = 'Copy';
+        btn.addEventListener('click', async () => {
+          const text = getTextFn();
+          try {
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+              await navigator.clipboard.writeText(text);
+            } else {
+              const ta = document.createElement('textarea');
+              ta.value = text;
+              ta.style.position = 'fixed';
+              ta.style.opacity = '0';
+              document.body.appendChild(ta);
+              ta.select();
+              document.execCommand('copy');
+              ta.remove();
+            }
+            btn.textContent = 'Copied';
+            setTimeout(() => { btn.textContent = 'Copy'; }, 1200);
+          } catch (_) {
+            btn.textContent = 'Failed';
+            setTimeout(() => { btn.textContent = 'Copy'; }, 1200);
+          }
+        });
+        return btn;
+      }
+
+      function renderPayloadInspector() {
+        const items = getFilteredPayloadRecords();
+        payloadList.innerHTML = '';
+        payloadDetail.innerHTML = '';
+
+        if (items.length === 0) {
+          const emptyList = document.createElement('div');
+          emptyList.className = 'chat-empty';
+          emptyList.textContent = 'No payloads match this filter yet.';
+          payloadList.appendChild(emptyList);
+
+          const emptyDetail = document.createElement('div');
+          emptyDetail.className = 'payload-empty-state';
+          emptyDetail.textContent = 'Send a command or run the health check ("Abraka" → "Dabra") to inspect encrypted and decrypted JSON payloads.';
+          payloadDetail.appendChild(emptyDetail);
+          return;
+        }
+
+        if (!items.some((r) => r.id === payloadStore.selectedId)) {
+          payloadStore.selectedId = items[0].id;
+        }
+
+        const selected = items.find((r) => r.id === payloadStore.selectedId) || items[0];
+
+        items.forEach((rec) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = rec.id === selected.id ? 'payload-list-item active' : 'payload-list-item';
+
+          const top = document.createElement('div');
+          top.className = 'pli-top';
+
+          const statusEl = document.createElement('span');
+          const statusCls = rec.isStartup && rec.status === 'SENT' ? 'startup' : rec.status.toLowerCase();
+          statusEl.className = `pli-status ${statusCls}`;
+          statusEl.textContent = rec.isStartup ? `HEALTH · ${rec.status}` : rec.status;
+
+          const timeEl = document.createElement('span');
+          timeEl.className = 'pli-time';
+          timeEl.textContent = rec.createdAt;
+
+          top.appendChild(statusEl);
+          top.appendChild(timeEl);
+
+          const cmdEl = document.createElement('div');
+          cmdEl.className = 'pli-command';
+          cmdEl.textContent = rec.command || '(empty)';
+
+          const metaEl = document.createElement('div');
+          metaEl.className = 'pli-meta';
+          const parts = [];
+          if (rec.source) parts.push(rec.source);
+          if (rec.instanceId) parts.push(`ID ${rec.instanceId.slice(0, 8)}`);
+          if (rec.latencyMs !== null) parts.push(`${rec.latencyMs}ms`);
+          metaEl.textContent = parts.length ? parts.join(' · ') : 'Awaiting broker';
+
+          btn.appendChild(top);
+          btn.appendChild(cmdEl);
+          btn.appendChild(metaEl);
+
+          btn.addEventListener('click', () => {
+            payloadStore.selectedId = rec.id;
+            renderPayloadInspector();
+          });
+
+          payloadList.appendChild(btn);
+        });
+
+        // Left Detail Pane: Sent Payload
+        const sentObj = {
+          view_request: selected.sent.view_request,
+          mqtt_publish: selected.sent.mqtt_publish,
+          ...(selected.sent.decrypt_request ? { decrypt_request: selected.sent.decrypt_request } : {})
+        };
+        const sentText = JSON.stringify(sentObj, null, 2);
+
+        const sentPane = document.createElement('section');
+        sentPane.className = 'payload-pane';
+
+        const sentHead = document.createElement('div');
+        sentHead.className = 'payload-pane-header';
+        const sentTitle = document.createElement('span');
+        sentTitle.textContent = 'Sent Payload';
+        sentHead.appendChild(sentTitle);
+        sentHead.appendChild(createCopyBtn(() => sentText));
+
+        const sentSub = document.createElement('div');
+        sentSub.className = 'payload-pane-sub';
+        sentSub.textContent = `POST ${selected.apiUrl}${selected.commandTopic ? ' · PUB ' + selected.commandTopic : ''}`;
+
+        const sentPre = document.createElement('pre');
+        sentPre.className = 'payload-json-pre';
+        sentPre.textContent = sentText;
+
+        sentPane.appendChild(sentHead);
+        sentPane.appendChild(sentSub);
+        sentPane.appendChild(sentPre);
+
+        // Right Detail Pane: Received Payload (password masked)
+        const recvObj = {
+          view_response: selected.received.view_response,
+          ...(selected.received.mqtt_reply_encrypted ? { mqtt_reply_encrypted: selected.received.mqtt_reply_encrypted } : {}),
+          decrypted_reply: selected.received.decrypted_reply || selected.received.mqtt_reply,
+          ...(selected.received.error ? { error: selected.received.error } : {})
+        };
+        const recvText = JSON.stringify(recvObj, null, 2);
+
+        const recvPane = document.createElement('section');
+        recvPane.className = 'payload-pane';
+
+        const recvHead = document.createElement('div');
+        recvHead.className = 'payload-pane-header';
+        const recvTitle = document.createElement('span');
+        recvTitle.textContent = 'Received Payload';
+        recvHead.appendChild(recvTitle);
+        recvHead.appendChild(createCopyBtn(() => recvText));
+
+        const recvSub = document.createElement('div');
+        recvSub.className = 'payload-pane-sub';
+        const recvParts = [];
+        if (selected.responseTopic) recvParts.push(`SUB ${selected.responseTopic}`);
+        if (selected.received.mqtt_reply_encrypted) recvParts.push(`POST ${selected.decryptUrl}`);
+        recvSub.textContent = recvParts.length
+          ? recvParts.join(' · ')
+          : (selected.received.error ? `Error: ${selected.received.error}` : 'Awaiting response');
+
+        const recvPre = document.createElement('pre');
+        recvPre.className = 'payload-json-pre';
+        recvPre.textContent = recvText;
+
+        recvPane.appendChild(recvHead);
+        recvPane.appendChild(recvSub);
+        recvPane.appendChild(recvPre);
+
+        payloadDetail.appendChild(sentPane);
+        payloadDetail.appendChild(recvPane);
+      }
+
+      function openPayloads() {
+        resetIdleTimer();
+        payloadStore.isOpen = true;
+        payloadInspectorOverlay.classList.add('open');
+        payloadInspectorOverlay.setAttribute('aria-hidden', 'false');
+        payloadsBtn.classList.add('active');
+        renderPayloadInspector();
+      }
+
+      function closePayloads() {
+        payloadStore.isOpen = false;
+        payloadInspectorOverlay.classList.remove('open');
+        payloadInspectorOverlay.setAttribute('aria-hidden', 'true');
+        payloadsBtn.classList.remove('active');
+      }
+
+      function togglePayloads() {
+        if (payloadStore.isOpen) closePayloads();
+        else openPayloads();
+      }
+
       function syncCommandDockUI() {
         const isListening = currentStateKey === 'listening';
         const isThinking = currentStateKey === 'think_med' || currentStateKey === 'think_hard';
         const isDead = currentStateKey === 'dead' && !wakeSeq.active;
         const isIdle = currentStateKey === 'idle' && !wakeSeq.active;
+        const vMode = voiceState.mode;
 
         speakBtn.classList.toggle('mic-active', isListening);
-        speakBtnLabel.textContent = isListening ? 'Listening...' : 'Speak';
+        if (isListening) {
+          speakBtnLabel.textContent = vMode === 'hold' ? 'Release...' : 'Listening...';
+        } else {
+          speakBtnLabel.textContent = vMode === 'hold' ? 'Hold' : 'Speak';
+        }
+
+        if (vMode === 'hold') {
+          speakBtn.title = 'Hold & Speak: hold down while speaking, release to send';
+        } else if (vMode === 'type') {
+          speakBtn.title = 'Speak & Type: click to transcribe into input box without auto-sending';
+        } else {
+          speakBtn.title = 'Speak & Auto Enter: click once and auto-send when speech ends';
+        }
+
         commandDock.classList.toggle('dock-listening', isListening);
         commandDock.classList.toggle('dock-thinking', isThinking);
         commandDock.classList.toggle('dock-dead', isDead);
@@ -2838,19 +4137,33 @@
         } else if (isIdle) {
           commandInput.placeholder = 'Standby Idle — press Core or Speak to Wake...';
         } else if (isListening) {
-          commandInput.placeholder = voiceState.active
-            ? 'Listening... speak now (auto-sends when done)...'
-            : 'Mic active — type or speak command...';
+          if (vMode === 'hold') {
+            commandInput.placeholder = 'Hold & Speak active — release button to send...';
+          } else if (vMode === 'type') {
+            commandInput.placeholder = 'Speak & Type active — transcribing into box (manual Enter)...';
+          } else {
+            commandInput.placeholder = voiceState.active
+              ? 'Listening... speak now (auto-sends when done)...'
+              : 'Mic active — type or speak command...';
+          }
         } else if (isThinking) {
-          commandInput.placeholder = 'Transmitting to Django / EMQX...';
+          commandInput.placeholder = 'Communicating via EMQX Cloud...';
         } else if (apiState.chatId) {
-          commandInput.placeholder = `Chat #${apiState.chatId} active — click Speak or type command...`;
+          commandInput.placeholder = `Chat #${apiState.chatId} · ${vMode === 'hold' ? 'Hold to talk' : vMode === 'type' ? 'Speak to draft' : 'Speak or type'}...`;
         } else {
-          commandInput.placeholder = 'Click Speak to talk or type here — press Enter to send...';
+          commandInput.placeholder = vMode === 'hold'
+            ? 'Hold button to speak, or type & press Enter...'
+            : vMode === 'type'
+              ? 'Click Speak to dictate into box, then edit & press Enter...'
+              : 'Click Speak to talk or type here — press Enter to send...';
         }
       }
 
       function stopListening() {
+        if (voiceState.holdStopTimer) {
+          clearTimeout(voiceState.holdStopTimer);
+          voiceState.holdStopTimer = null;
+        }
         voiceState.active = false;
         if (voiceState.recognition) {
           try {
@@ -2864,7 +4177,38 @@
         syncCommandDockUI();
       }
 
-      function startListening() {
+      function finishHoldListening() {
+        voiceState.holdPointerDown = false;
+        if (!voiceState.recognition) {
+          voiceState.holdPendingSend = false;
+          if (currentStateKey === 'listening') setState('normal');
+          return;
+        }
+        voiceState.holdPendingSend = true;
+        try {
+          voiceState.recognition.stop();
+        } catch (_) {
+          const text = commandInput.value.trim();
+          stopListening();
+          voiceState.holdPendingSend = false;
+          if (text.length > 0) sendPrompt(text, 'audio');
+          else setState('normal');
+          return;
+        }
+        if (voiceState.holdStopTimer) clearTimeout(voiceState.holdStopTimer);
+        voiceState.holdStopTimer = setTimeout(() => {
+          voiceState.holdStopTimer = null;
+          if (voiceState.holdPendingSend) {
+            const text = commandInput.value.trim();
+            voiceState.holdPendingSend = false;
+            stopListening();
+            if (text.length > 0) sendPrompt(text, 'audio');
+            else if (currentStateKey === 'listening') setState('normal');
+          }
+        }, 1200);
+      }
+
+      function startListening(options = {}) {
         if ((currentStateKey === 'dead' || currentStateKey === 'idle') && !wakeSeq.active) {
           triggerWakeInit(true);
           return;
@@ -2876,22 +4220,31 @@
           return;
         }
 
+        const isHoldMode = voiceState.mode === 'hold';
+        const isTypeMode = voiceState.mode === 'type';
+
         stopSpeechOutput();
         resetIdleTimer();
         setState('listening');
-        commandInput.focus();
+        if (!isHoldMode) {
+          commandInput.focus();
+        }
 
         stopListening();
         try {
           const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
           const rec = new SpeechRec();
-          rec.continuous = false;       // Stops automatically after user finishes speaking a phrase
+          rec.continuous = isHoldMode;
           rec.interimResults = true;
-          rec.lang = 'en-US';
+          rec.lang = HTML_CONFIG.lang || 'en-US';
 
           voiceState.finalTranscript = '';
+          voiceState.baseDraft = isTypeMode ? commandInput.value.trim() : '';
           voiceState.capturedVoiceForDraft = false;
-          voiceState.autoSendOnEnd = true;
+          voiceState.autoSendOnEnd = isHoldMode
+            ? true
+            : (options.autoSend !== undefined ? Boolean(options.autoSend) : !isTypeMode);
+          voiceState.holdPendingSend = false;
           voiceState.active = true;
           voiceState.recognition = rec;
 
@@ -2906,34 +4259,59 @@
                 interim += res[0].transcript;
               }
             }
-            const combined = (voiceState.finalTranscript + interim).trim();
+            const spokenPart = (voiceState.finalTranscript + interim).trim();
+            const combined = isTypeMode && voiceState.baseDraft
+              ? (spokenPart ? `${voiceState.baseDraft} ${spokenPart}` : voiceState.baseDraft)
+              : spokenPart;
+
             commandInput.value = combined;
-            if (combined.length > 0) {
+            if (spokenPart.length > 0) {
               voiceState.capturedVoiceForDraft = true;
             }
             pulseImpulse = Math.max(pulseImpulse, 0.14);
           };
 
           rec.onerror = (event) => {
+            if (voiceState.holdStopTimer) {
+              clearTimeout(voiceState.holdStopTimer);
+              voiceState.holdStopTimer = null;
+            }
             voiceState.active = false;
             voiceState.autoSendOnEnd = false;
+            voiceState.holdPendingSend = false;
             setState('normal');
-            if (event.error !== 'aborted') {
+            if (event.error !== 'aborted' && event.error !== 'no-speech') {
               showBanner(`Mic error: ${event.error}. Check microphone permissions.`, 5, false);
             }
             syncCommandDockUI();
           };
 
           rec.onend = () => {
+            if (voiceState.holdStopTimer) {
+              clearTimeout(voiceState.holdStopTimer);
+              voiceState.holdStopTimer = null;
+            }
             voiceState.active = false;
+            voiceState.recognition = null;
             const spokenText = commandInput.value.trim();
+            const shouldAutoSend = voiceState.holdPendingSend || (voiceState.autoSendOnEnd && !isTypeMode);
+            voiceState.holdPendingSend = false;
+            voiceState.autoSendOnEnd = false;
             syncCommandDockUI();
 
-            if (voiceState.autoSendOnEnd && spokenText.length > 0) {
-              voiceState.autoSendOnEnd = false;
-              sendPrompt(spokenText, 'VOICE');
-            } else if (currentStateKey === 'listening') {
-              setState('normal');
+            if (shouldAutoSend && spokenText.length > 0) {
+              sendPrompt(spokenText, 'audio');
+            } else {
+              if (currentStateKey === 'listening') {
+                setState('normal');
+              }
+              if (isTypeMode && spokenText.length > 0) {
+                commandInput.focus();
+                try {
+                  commandInput.setSelectionRange(commandInput.value.length, commandInput.value.length);
+                } catch (_) {}
+                showBanner('Voice transcribed — review, edit, or press Enter to send.', 3.5, false);
+              }
             }
           };
 
@@ -2946,109 +4324,672 @@
         syncCommandDockUI();
       }
 
+      // --------------------------------------------------------------------------
+      // DIRECT BROWSER EMQX CLOUD MQTT CLIENT (CONFIG + PAYLOAD FROM DJANGO VIEW)
+      // --------------------------------------------------------------------------
+      const mqttState = {
+        client: null,
+        connected: false,
+        connectingPromise: null,
+        url: null,
+        username: null,
+        commandTopic: null,
+        responseTopic: null
+      };
+
+      const pendingCommands = new Map();
+
+      function updateMqttDot(status, tooltipText) {
+        mqttStatusDot.classList.remove('connected', 'connecting', 'error');
+        if (status === 'connected') mqttStatusDot.classList.add('connected');
+        else if (status === 'connecting') mqttStatusDot.classList.add('connecting');
+        else if (status === 'error') mqttStatusDot.classList.add('error');
+
+        mqttStatusDot.title = tooltipText || `MQTT ${status}`;
+        disconnectMqttBtn.disabled = !mqttState.client;
+      }
+
+      function clearPendingCommands(reasonText) {
+        pendingCommands.forEach((entry) => {
+          clearTimeout(entry.timeoutId);
+          if (reasonText) {
+            appendBotChat({
+              request_id: entry.instanceId.slice(0, 8),
+              chat_id: entry.chatId,
+              status: 'ERROR',
+              route: 'EMQX_ERR',
+              time_sec: Number(((Date.now() - entry.startMs) / 1000).toFixed(2)),
+              response: reasonText,
+              mqtt_payload: { dispatched: entry.payload }
+            });
+          }
+        });
+        pendingCommands.clear();
+        apiState.inFlight = false;
+      }
+
+      function disconnectMQTT(manual = true) {
+        if (mqttState.client) {
+          const oldClient = mqttState.client;
+          mqttState.client = null;
+          try {
+            oldClient.end(true);
+          } catch (_) {}
+        }
+        mqttState.connected = false;
+        mqttState.connectingPromise = null;
+        mqttState.url = null;
+        mqttState.username = null;
+        mqttState.commandTopic = null;
+        mqttState.responseTopic = null;
+
+        clearPendingCommands(manual ? 'MQTT disconnected before reply arrived.' : null);
+        updateMqttDot('disconnected', 'MQTT Disconnected');
+        if (manual) {
+          apiState.status = 'DISCONNECTED';
+          showBanner('EMQX WebSocket disconnected.', 4.0, false);
+          if (currentStateKey === 'think_med') setState('normal');
+          syncCommandDockUI();
+        }
+      }
+
+      function ensureMqttConnection(mqttConfig) {
+        if (typeof window.mqtt === 'undefined') {
+          return Promise.reject(new Error('mqtt.js library failed to load.'));
+        }
+
+        const subQos = Number.isInteger(mqttConfig.qos) ? mqttConfig.qos : 1;
+
+        const sameSession =
+          mqttState.client &&
+          mqttState.connected &&
+          mqttState.url === mqttConfig.url &&
+          mqttState.username === mqttConfig.username &&
+          mqttState.responseTopic === mqttConfig.response_topic;
+
+        if (sameSession) {
+          mqttState.commandTopic = mqttConfig.command_topic;
+          return Promise.resolve(mqttState.client);
+        }
+
+        if (
+          mqttState.connectingPromise &&
+          mqttState.url === mqttConfig.url &&
+          mqttState.username === mqttConfig.username
+        ) {
+          return mqttState.connectingPromise;
+        }
+
+        if (mqttState.client) {
+          const stale = mqttState.client;
+          mqttState.client = null;
+          try { stale.end(true); } catch (_) {}
+        }
+
+        mqttState.url = mqttConfig.url;
+        mqttState.username = mqttConfig.username;
+        mqttState.commandTopic = mqttConfig.command_topic;
+        mqttState.responseTopic = mqttConfig.response_topic;
+        mqttState.connected = false;
+        updateMqttDot('connecting', `Connecting to ${mqttConfig.url}...`);
+
+        mqttState.connectingPromise = new Promise((resolve, reject) => {
+          let settled = false;
+          const settleResolve = (val) => {
+            if (settled) return;
+            settled = true;
+            mqttState.connectingPromise = null;
+            resolve(val);
+          };
+          const settleReject = (err) => {
+            if (settled) return;
+            settled = true;
+            mqttState.connectingPromise = null;
+            reject(err);
+          };
+
+          const client = window.mqtt.connect(mqttConfig.url, {
+            username: mqttConfig.username,
+            password: mqttConfig.password,
+            clientId: 'aura_web_' + Math.random().toString(16).slice(2, 10),
+            clean: true,
+            connectTimeout: 10000,
+            reconnectPeriod: 0
+          });
+
+          mqttState.client = client;
+          updateMqttDot('connecting', 'Connecting to EMQX Cloud...');
+
+          client.on('connect', () => {
+            if (mqttState.client !== client) return;
+            client.subscribe(mqttConfig.response_topic, { qos: subQos }, (err) => {
+              if (mqttState.client !== client) return;
+              if (err) {
+                mqttState.connected = false;
+                updateMqttDot('error', `Subscribe failed: ${err.message}`);
+                settleReject(new Error(`Response subscribe failed: ${err.message}`));
+                return;
+              }
+              mqttState.connected = true;
+              updateMqttDot('connected', `Connected · ${mqttConfig.response_topic}`);
+              settleResolve(client);
+            });
+          });
+
+          client.on('message', (topic, message) => {
+            if (mqttState.client !== client) return;
+            if (topic !== mqttState.responseTopic) return;
+            try {
+              const reply = JSON.parse(message.toString());
+              void handleMqttResponse(reply);
+            } catch (err) {
+              console.error('Invalid MQTT response JSON:', err);
+            }
+          });
+
+          client.on('error', (err) => {
+            if (mqttState.client !== client) return;
+            mqttState.connected = false;
+            updateMqttDot('error', `MQTT Error: ${err.message}`);
+            settleReject(new Error(`MQTT error: ${err.message}`));
+          });
+
+          client.on('close', () => {
+            if (mqttState.client !== client) return;
+            mqttState.client = null;
+            mqttState.connected = false;
+            updateMqttDot('disconnected', 'MQTT Disconnected');
+            if (!settled) {
+              settleReject(new Error('MQTT connection closed before ready.'));
+            } else if (pendingCommands.size > 0) {
+              clearPendingCommands('MQTT connection closed before reply arrived.');
+              apiState.status = 'DISCONNECTED';
+              if (currentStateKey === 'think_med') setState('normal');
+              showBanner('EMQX connection dropped before reply arrived.', 6.0, true);
+              syncCommandDockUI();
+            }
+          });
+
+          client.on('offline', () => {
+            if (mqttState.client !== client) return;
+            mqttState.connected = false;
+            updateMqttDot('error', 'MQTT Offline');
+          });
+        });
+
+        return mqttState.connectingPromise;
+      }
+
+      async function handleMqttResponse(rawReply) {
+        const instanceId = rawReply && rawReply.instance_id;
+        if (!instanceId) return;
+
+        const entry = pendingCommands.get(instanceId);
+        if (!entry) return;
+
+        clearTimeout(entry.timeoutId);
+        pendingCommands.delete(instanceId);
+
+        const latencyMs = Date.now() - entry.startMs;
+        apiState.lastLatencyMs = latencyMs;
+        apiState.lastRequestId = instanceId.slice(0, 8);
+        apiState.lastInstanceId = instanceId;
+        resetIdleTimer();
+
+        const txRecord = entry.txRecord || findPayloadRecordByInstanceId(instanceId);
+        let reply = rawReply;
+        const isFernet = String(rawReply.enc || '').trim().toLowerCase() === 'fernet';
+
+        if (isFernet) {
+          if (txRecord) {
+            txRecord.received.mqtt_reply_encrypted = rawReply;
+            txRecord.sent.decrypt_request = rawReply;
+            updatePayloadRecord(txRecord, {});
+          }
+
+          if (!entry.isStartup) {
+            apiState.status = 'DECRYPTING_REPLY';
+            showBanner(`▸ Decrypting reply [ID:${instanceId.slice(0, 8)}]...`, 0, false);
+          }
+
+          const decryptController = new AbortController();
+          const decryptTimeoutId = setTimeout(() => decryptController.abort(), HTML_CONFIG.apiTimeoutMs);
+          try {
+            const decRes = await fetch(HTML_CONFIG.decryptUrl, {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': getCookie('csrftoken')
+              },
+              body: JSON.stringify(rawReply),
+              signal: decryptController.signal
+            });
+            clearTimeout(decryptTimeoutId);
+
+            const decText = await decRes.text().catch(() => '');
+            let decData = {};
+            try {
+              decData = decText ? JSON.parse(decText) : {};
+            } catch (_) {
+              decData = { raw_response: decText.slice(0, 600) };
+            }
+
+            if (!decRes.ok) {
+              throw new Error(decData.error || decData.detail || `Decrypt HTTP ${decRes.status}`);
+            }
+            if (!decData || typeof decData !== 'object' || decData.raw_response) {
+              throw new Error('Invalid JSON returned by /api/decrypt-reply/.');
+            }
+            reply = decData;
+          } catch (err) {
+            clearTimeout(decryptTimeoutId);
+            apiState.inFlight = pendingCommands.size > 0;
+            apiState.status = 'DECRYPT_ERROR';
+            apiState.lastRoute = 'DECRYPT_ERR';
+
+            if (txRecord) {
+              txRecord.status = 'ERROR';
+              txRecord.latencyMs = latencyMs;
+              txRecord.received.error = err.message || 'Failed to decrypt MQTT reply.';
+              updatePayloadRecord(txRecord, {});
+            }
+
+            if (entry.isStartup) {
+              startupState.inFlight = false;
+              startupState.status = 'offline';
+              startupState.lastNote = `Decrypt failed (${err.message || 'error'}) · retry`;
+              renderInstanceBadge();
+              appendBotChat({
+                request_id: instanceId.slice(0, 8),
+                source: entry.source,
+                status: 'ERROR',
+                route: 'DECRYPT_ERR',
+                time_sec: Number((latencyMs / 1000).toFixed(2)),
+                response: 'Failed to decrypt health check reply.',
+                error: err.message
+              });
+              return;
+            }
+
+            appendBotChat({
+              request_id: instanceId.slice(0, 8),
+              source: entry.source,
+              status: 'ERROR',
+              route: 'DECRYPT_ERR',
+              time_sec: Number((latencyMs / 1000).toFixed(2)),
+              response: 'Failed to decrypt Aura reply.',
+              error: err.message,
+              mqtt_payload: {
+                dispatched: entry.payload,
+                received_encrypted: rawReply
+              }
+            });
+
+            setState('normal');
+            showBanner(`DECRYPT ERROR: ${err.message}`, 7.0, true);
+            syncCommandDockUI();
+            return;
+          }
+        }
+
+        apiState.inFlight = pendingCommands.size > 0;
+        apiState.status = 'ONLINE';
+        apiState.lastRoute = 'EMQX_MQTT';
+
+        if (reply.chat_id && !entry.isStartup) {
+          apiState.chatId = reply.chat_id;
+          apiState.sessionId = String(reply.chat_id);
+        }
+        const replySource = (typeof reply.source === 'string' && reply.source.trim())
+          ? reply.source.trim()
+          : entry.source;
+        if (replySource && !startupState.instanceName) {
+          startupState.instanceName = replySource;
+        }
+        updateChatIdBadge();
+
+        if (txRecord) {
+          txRecord.source = replySource || txRecord.source;
+          txRecord.received.decrypted_reply = reply;
+          txRecord.received.mqtt_reply = reply;
+          txRecord.latencyMs = latencyMs;
+          txRecord.status = String(reply.status || '').toUpperCase() === 'ERROR' ? 'ERROR' : 'RECEIVED';
+          updatePayloadRecord(txRecord, {});
+        }
+
+        const isStartupOrHandshake =
+          entry.isStartup ||
+          String(reply.Call_type || '').toLowerCase() === 'health_check' ||
+          isStartupPhraseCommand(entry.commandText);
+
+        if (isStartupOrHandshake) {
+          const parsed = applyStartupIdentityFromReply(reply, latencyMs, entry.commandText);
+          if (entry.isStartup) {
+            appendBotChat({
+              request_id: instanceId.slice(0, 8),
+              source: parsed.instanceName,
+              chat_id: reply.chat_id || apiState.chatId,
+              status: parsed.online ? 'SUCCESS' : 'ERROR',
+              route: parsed.online ? 'EMQX_MQTT' : 'EMQX_ERR',
+              time_sec: Number((latencyMs / 1000).toFixed(2)),
+              response: `${parsed.instanceName} ${parsed.online ? 'ONLINE' : 'OFFLINE'} · ${parsed.summary} (${parsed.origin})`,
+              link: reply.link || null,
+              mqtt_payload: {
+                dispatched: entry.payload,
+                received_encrypted: isFernet ? rawReply : null,
+                received: reply
+              }
+            });
+            setState('normal');
+            showBanner(
+              parsed.online
+                ? `${parsed.instanceName} ONLINE · ${parsed.summary} (${latencyMs}ms)`
+                : `${parsed.instanceName} OFFLINE · ${parsed.summary}`,
+              5.5,
+              !parsed.online,
+              reply.link || null
+            );
+            syncCommandDockUI();
+            return;
+          }
+        }
+
+        const isReplyError = String(reply.status || '').toUpperCase() === 'ERROR';
+        const replyText = String(reply.response || reply.error || 'Aura returned an empty response.').trim();
+        const replyMetaOutput = reply.Meta && typeof reply.Meta === 'object' ? reply.Meta.output_type : null;
+        const outputMode = normalizeOutputModeValue(replyMetaOutput || reply.output || entry.output || HTML_CONFIG.outputMode);
+        const replyLinks = reply.link || null;
+
+        appendBotChat({
+          request_id: instanceId.slice(0, 8),
+          source: replySource,
+          chat_id: apiState.chatId,
+          status: isReplyError ? 'ERROR' : 'SUCCESS',
+          route: isReplyError ? 'EMQX_ERR' : 'EMQX_MQTT',
+          time_sec: Number((latencyMs / 1000).toFixed(2)),
+          response: replyText,
+          error: reply.error || null,
+          link: replyLinks,
+          mqtt_payload: {
+            dispatched: entry.payload,
+            received_encrypted: isFernet ? rawReply : null,
+            received: reply
+          }
+        });
+
+        const fallbackSpeakDuration = clamp(2.4 + replyText.length * 0.045, 2.6, 8.5);
+        const shouldSpeak = !isReplyError && shouldSpeakForOutput(outputMode);
+
+        if (shouldSpeak) {
+          setState('speaking');
+          speakReply(replyText, fallbackSpeakDuration);
+          showBanner(replyText, fallbackSpeakDuration + 3.5, false, replyLinks);
+        } else {
+          setState('normal');
+          showBanner(replyText, isReplyError ? 8.5 : 8.0, isReplyError, replyLinks);
+        }
+        syncCommandDockUI();
+      }
+
       /**
-       * Sends the payload from HTML to Django background view (/api/command/),
-       * carries the returned 4-digit chat_id & instance_id, and displays confirmation in the frontend.
+       * Three-step encrypted dispatch matching Django views.py & brain.py:
+       *  1. POST { command, user, source, Call_type, Meta } to /api/command/
+       *     to receive { mqtt, payload } (Fernet-encrypted).
+       *  2. Connect directly from browser to EMQX Cloud over WSS (QoS 1),
+       *     subscribe to mqtt.response_topic, and publish payload.
+       *  3. Forward Fernet-encrypted MQTT reply to /api/decrypt-reply/ to get
+       *     plaintext { response, link, source, status, ... }.
        */
-      async function sendPrompt(rawPrompt, explicitModality) {
+      async function sendPrompt(rawPrompt, explicitModality, dispatchOptions = {}) {
+        const isStartup = Boolean(dispatchOptions.isStartup);
         const prompt = String(rawPrompt !== undefined ? rawPrompt : commandInput.value).trim();
 
-        if ((currentStateKey === 'dead' || currentStateKey === 'idle') && !wakeSeq.active) {
+        if (!isStartup && (currentStateKey === 'dead' || currentStateKey === 'idle') && !wakeSeq.active) {
           triggerWakeInit(false);
           return;
         }
 
-        if (!prompt || apiState.inFlight) return;
+        if (!prompt) return;
+        if (!isStartup && apiState.inFlight) return;
+        if (isStartup && startupState.inFlight) return;
 
-        const modality = explicitModality || (voiceState.capturedVoiceForDraft ? 'VOICE' : 'TEXT');
-        const requestedOutput = HTML_CONFIG.outputMode;
+        const inputType = isStartup
+          ? 'text'
+          : normalizeInputTypeValue(explicitModality || (voiceState.capturedVoiceForDraft ? 'audio' : 'text'));
+        const requestedOutput = isStartup ? 'text' : normalizeOutputModeValue(HTML_CONFIG.outputMode);
+        const callType = isStartup ? 'health_check' : 'conversation';
 
-        voiceState.autoSendOnEnd = false;
-        stopListening();
-        stopSpeechOutput();
-        resetIdleTimer();
-        voiceState.capturedVoiceForDraft = false;
-        commandInput.value = '';
-        commandInput.blur();
+        if (!isStartup) {
+          voiceState.autoSendOnEnd = false;
+          voiceState.holdPendingSend = false;
+          stopListening();
+          stopSpeechOutput();
+          resetIdleTimer();
+          voiceState.capturedVoiceForDraft = false;
+          commandInput.value = '';
+          commandInput.blur();
+          appendUserChat(prompt, inputType, apiState.chatId);
+        } else {
+          startupState.inFlight = true;
+          startupState.status = 'checking';
+          startupState.lastNote = `Health check: ${prompt}...`;
+          renderInstanceBadge();
+        }
 
-        appendUserChat(prompt, modality, apiState.chatId);
+        const viewRequestBody = {
+          command: prompt,
+          user: HTML_CONFIG.user,
+          source: HTML_CONFIG.source,
+          Call_type: callType,
+          Meta: {
+            ai: HTML_CONFIG.source,
+            input_type: inputType,
+            output_type: requestedOutput,
+            channel: HTML_CONFIG.channel,
+            lang: HTML_CONFIG.lang
+          }
+        };
 
-        if (apiState.abortController) {
+        const txRecord = createPayloadRecord({
+          isStartup,
+          command: prompt,
+          chatId: isStartup ? null : apiState.chatId,
+          source: HTML_CONFIG.source,
+          apiUrl: HTML_CONFIG.apiUrl,
+          decryptUrl: HTML_CONFIG.decryptUrl,
+          viewRequest: viewRequestBody
+        });
+
+        if (!isStartup && apiState.abortController) {
           try { apiState.abortController.abort(); } catch (_) {}
         }
 
         const controller = new AbortController();
-        apiState.abortController = controller;
-        apiState.inFlight = true;
-        apiState.status = 'TRANSMITTING';
-        setState('think_med');
-        showBanner(`▸ Transmitting to Aura: "${prompt}"`, 0, false);
+        if (!isStartup) {
+          apiState.abortController = controller;
+          apiState.inFlight = true;
+          apiState.status = 'FETCHING_CONFIG';
+          setState('think_med');
+          showBanner(`▸ Requesting encrypted payload: "${prompt}"`, 0, false);
+        }
 
-        const startedAt = performance.now();
         const timeoutId = setTimeout(() => controller.abort(), HTML_CONFIG.apiTimeoutMs);
-
-        // Exact payload structure sent to Django background view
-        const outgoingPayload = {
-          chat_id: apiState.chatId,
-          user: HTML_CONFIG.user,
-          Meta: { AI: 'Aura' },
-          Call_type: 'conversation',
-          command: prompt,
-          modality: modality,
-          output: requestedOutput,
-          requested_at: new Date().toISOString()
-        };
+        let currentInstanceId = null;
 
         try {
+          // 1) Fetch EMQX mqtt config & Fernet-encrypted payload from Django
           const response = await fetch(HTML_CONFIG.apiUrl, {
             method: 'POST',
             headers: {
               'Content-Type': 'application/json',
               'X-CSRFToken': getCookie('csrftoken')
             },
-            body: JSON.stringify(outgoingPayload),
+            body: JSON.stringify(viewRequestBody),
             signal: controller.signal
           });
 
           clearTimeout(timeoutId);
-          apiState.lastLatencyMs = Math.round(performance.now() - startedAt);
 
-          const data = await response.json().catch(() => ({}));
-          if (!response.ok || data.status === 'ERROR') {
-            throw new Error(data.error || data.response || `HTTP ${response.status}`);
+          const rawText = await response.text().catch(() => '');
+          let viewData = {};
+          try {
+            viewData = rawText ? JSON.parse(rawText) : {};
+          } catch (_) {
+            viewData = { raw_response: rawText.slice(0, 600) };
+          }
+          txRecord.received.view_response = redactViewResponse(viewData);
+
+          if (!response.ok || viewData.status === 'ERROR') {
+            throw new Error(viewData.error || viewData.detail || `HTTP ${response.status} from ${HTML_CONFIG.apiUrl}`);
           }
 
-          // Carry returned 4-digit chat_id and instance_id in frontend state
-          apiState.inFlight = false;
-          apiState.status = 'ONLINE';
-          apiState.lastRoute = data.route || 'EMQX_MQTT';
-          apiState.lastRequestId = data.request_id || '----';
-          apiState.lastInstanceId = data.instance_id || null;
-          if (data.chat_id) {
-            apiState.chatId = data.chat_id;
-            apiState.sessionId = String(data.chat_id);
-            updateChatIdBadge();
+          const mqttConfig = viewData.mqtt || viewData.broker;
+          const payload = viewData.payload;
+
+          if (!mqttConfig || !payload || !payload.instance_id) {
+            const keys = viewData && typeof viewData === 'object' ? Object.keys(viewData).join(', ') : 'none';
+            throw new Error(`Invalid /api/command/ JSON (expected mqtt & payload; got: ${keys || 'empty'})`);
           }
-          resetIdleTimer();
+          if (!mqttConfig.url || !mqttConfig.command_topic || !mqttConfig.response_topic) {
+            throw new Error('Incomplete MQTT config returned by /api/command/ (missing url or topics).');
+          }
 
-          // Log dispatched payload & confirmation in Process chat panel
-          appendBotChat(data);
+          const pubQos = Number.isInteger(mqttConfig.qos) ? mqttConfig.qos : 1;
+          const pubRetain = Boolean(mqttConfig.retain);
 
-          const replyText = String(data.response || `Sent to Aura [Chat #${apiState.chatId}]: "${prompt}"`).trim();
-          const fallbackSpeakDuration = clamp(2.4 + replyText.length * 0.045, 2.6, 8.5);
-          const shouldSpeak = data.output === 'VOICE' || data.output === 'BOTH';
+          currentInstanceId = payload.instance_id;
 
-          if (shouldSpeak) {
-            setState('speaking');
-            speakReply(replyText, fallbackSpeakDuration);
-            showBanner(replyText, fallbackSpeakDuration + 3.5, false);
-          } else {
+          txRecord.instanceId = currentInstanceId;
+          txRecord.source = payload.source || txRecord.source;
+          txRecord.chatId = payload.chat_id || txRecord.chatId;
+          txRecord.commandTopic = mqttConfig.command_topic;
+          txRecord.responseTopic = mqttConfig.response_topic;
+          txRecord.sent.mqtt_publish = {
+            topic: mqttConfig.command_topic,
+            qos: pubQos,
+            retain: pubRetain,
+            payload
+          };
+          updatePayloadRecord(txRecord, {});
+
+          apiState.lastRequestId = currentInstanceId.slice(0, 8);
+          apiState.lastInstanceId = currentInstanceId;
+          if (!isStartup && payload.chat_id) {
+            apiState.chatId = payload.chat_id;
+            apiState.sessionId = String(payload.chat_id);
+          }
+          updateChatIdBadge();
+
+          // 2) Connect directly from browser to EMQX Cloud over WSS & subscribe
+          if (!isStartup) {
+            apiState.status = 'CONNECTING_MQTT';
+            const tag = apiState.chatId ? `Chat #${apiState.chatId}` : `ID:${currentInstanceId.slice(0, 8)}`;
+            showBanner(`▸ Linking EMQX Cloud [${tag}]...`, 0, false);
+          }
+
+          const client = await ensureMqttConnection(mqttConfig);
+
+          // 3) Track pending instance_id with reply timeout BEFORE publishing
+          const startMs = Date.now();
+          const replyTimeoutId = setTimeout(() => {
+            const pending = pendingCommands.get(currentInstanceId);
+            if (!pending) return;
+            pendingCommands.delete(currentInstanceId);
+            apiState.inFlight = pendingCommands.size > 0;
+            apiState.status = 'TIMEOUT';
+            apiState.lastRoute = 'EMQX_ERR';
+
+            txRecord.status = 'TIMEOUT';
+            txRecord.latencyMs = Date.now() - startMs;
+            txRecord.received.error = 'No response from Aura before MQTT timeout.';
+            updatePayloadRecord(txRecord, {});
+
+            if (isStartup) {
+              startupState.inFlight = false;
+              startupState.status = 'offline';
+              startupState.lastNote = 'No Dabra reply before timeout · retry';
+              renderInstanceBadge();
+              return;
+            }
+
+            appendBotChat({
+              request_id: currentInstanceId.slice(0, 8),
+              source: txRecord.source,
+              chat_id: apiState.chatId,
+              status: 'ERROR',
+              route: 'EMQX_ERR',
+              time_sec: Number((HTML_CONFIG.mqttTimeoutMs / 1000).toFixed(1)),
+              response: 'No response from Aura before timeout.',
+              mqtt_payload: { dispatched: payload }
+            });
+
             setState('normal');
-            showBanner(replyText, 8.0, false);
+            showBanner(`TIMEOUT: No reply for ID:${currentInstanceId.slice(0, 8)}`, 7.0, true);
+            syncCommandDockUI();
+          }, HTML_CONFIG.mqttTimeoutMs);
+
+          pendingCommands.set(currentInstanceId, {
+            instanceId: currentInstanceId,
+            chatId: txRecord.chatId,
+            source: txRecord.source,
+            startMs,
+            output: (payload.Meta && payload.Meta.output_type) || requestedOutput,
+            payload,
+            isStartup,
+            commandText: prompt,
+            txRecord,
+            timeoutId: replyTimeoutId
+          });
+
+          // 4) Publish encrypted payload directly to EMQX Cloud
+          if (!isStartup) {
+            apiState.status = 'AWAITING_REPLY';
+            showBanner(`▸ Dispatched to ${txRecord.source} [ID:${currentInstanceId.slice(0, 8)}] — awaiting reply...`, 0, false);
           }
+
+          await new Promise((resolve, reject) => {
+            client.publish(
+              mqttConfig.command_topic,
+              JSON.stringify(payload),
+              { qos: pubQos, retain: pubRetain },
+              (err) => {
+                if (err) reject(err);
+                else resolve();
+              }
+            );
+          });
+
           syncCommandDockUI();
         } catch (err) {
           clearTimeout(timeoutId);
+          if (currentInstanceId && pendingCommands.has(currentInstanceId)) {
+            clearTimeout(pendingCommands.get(currentInstanceId).timeoutId);
+            pendingCommands.delete(currentInstanceId);
+          }
+
+          txRecord.status = 'ERROR';
+          txRecord.received.error = err.message || String(err);
+          updatePayloadRecord(txRecord, {});
+
+          if (isStartup) {
+            startupState.inFlight = false;
+            startupState.status = 'offline';
+            startupState.lastNote = `Offline (${err.message || 'unreachable'}) · retry`;
+            renderInstanceBadge();
+            apiState.status = 'OFFLINE';
+            appendBotChat({
+              request_id: currentInstanceId ? currentInstanceId.slice(0, 8) : '----',
+              source: HTML_CONFIG.source,
+              chat_id: null,
+              status: 'ERROR',
+              route: 'ERROR',
+              time_sec: 0,
+              response: `Health check ("${prompt}") could not verify ${HTML_CONFIG.source}.`,
+              error: err.message
+            });
+            return;
+          }
+
           apiState.inFlight = false;
           apiState.status = 'UNREACHABLE';
           apiState.lastLatencyMs = 0;
@@ -3056,20 +4997,23 @@
           apiState.speakTimer = 0;
 
           appendBotChat({
-            request_id: '----',
+            request_id: currentInstanceId ? currentInstanceId.slice(0, 8) : '----',
+            source: HTML_CONFIG.source,
             chat_id: apiState.chatId,
             status: 'ERROR',
-            input: prompt,
-            output: 'TEXT',
-            response: 'Failed to send command to Django / EMQX.',
             route: 'ERROR',
             time_sec: 0,
+            response: 'Failed to prepare or publish command to EMQX Cloud.',
             error: err.message
           });
 
           setState('dead');
           showBanner(`UPLINK ERROR: ${err.message} — PRESS CORE OR SPEAK TO RELOAD`, 0, true);
         }
+      }
+
+      function runStartupCheck() {
+        return sendPrompt(HTML_CONFIG.startupPhrase, 'text', { isStartup: true });
       }
 
       // --------------------------------------------------------------------------
@@ -3132,6 +5076,7 @@
           try { apiState.abortController.abort(); } catch (_) {}
         }
         apiState.inFlight = false;
+        clearPendingCommands(null);
         apiState.status = 'READY';
         apiState.speakTimer = 0;
         hideBanner();
@@ -3183,6 +5128,20 @@
         }
       }
 
+      function setDecryptUrl(url) {
+        if (typeof url === 'string' && url.trim()) {
+          HTML_CONFIG.decryptUrl = url.trim();
+        }
+      }
+
+      function setSource(sourceName) {
+        if (typeof sourceName === 'string' && sourceName.trim()) {
+          HTML_CONFIG.source = sourceName.trim();
+          startupState.instanceName = HTML_CONFIG.source;
+          renderInstanceBadge();
+        }
+      }
+
       function setIdleTimeout(seconds) {
         if (typeof seconds === 'number' && Number.isFinite(seconds) && seconds >= 5) {
           HTML_CONFIG.idleTimeoutSec = seconds;
@@ -3207,6 +5166,8 @@
       function toggleUI() {
         dockVisible = !dockVisible;
         hudBottomStack.classList.toggle('dock-hidden', !dockVisible);
+        instanceStatusBadge.classList.toggle('hud-hidden', !dockVisible);
+        if (!dockVisible && payloadStore.isOpen) closePayloads();
         syncProcessChatVisibility();
         resizeCanvas();
       }
@@ -3215,9 +5176,18 @@
         return {
           state: wakeSeq.active ? 'wake' : currentStateKey,
           mode: displayMode,
+          voiceMode: voiceState.mode,
+          outputMode: HTML_CONFIG.outputMode,
+          source: HTML_CONFIG.source,
+          startupStatus: startupState.status,
+          instanceName: startupState.instanceName,
+          instanceOrigin: startupState.origin,
+          payloadCount: payloadStore.records.length,
           theme: PALETTES[activePaletteIndex].id,
           apiUrl: HTML_CONFIG.apiUrl,
+          decryptUrl: HTML_CONFIG.decryptUrl,
           apiStatus: apiState.status,
+          mqttConnected: mqttState.connected,
           chatId: apiState.chatId,
           lastInstanceId: apiState.lastInstanceId,
           lastRoute: apiState.lastRoute,
@@ -3232,7 +5202,109 @@
       // --------------------------------------------------------------------------
       // EVENT LISTENERS
       // --------------------------------------------------------------------------
+      voiceModeButtons.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          resetIdleTimer();
+          setVoiceMode(btn.dataset.voiceMode);
+        });
+      });
+
+      outputModeButtons.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          resetIdleTimer();
+          setOutputMode(btn.dataset.outputMode);
+        });
+      });
+
+      recheckStartupBtn.addEventListener('click', () => {
+        resetIdleTimer();
+        runStartupCheck();
+      });
+
+      payloadsBtn.addEventListener('click', togglePayloads);
+      openPayloadsFromPanelBtn.addEventListener('click', openPayloads);
+      closePayloadsBtn.addEventListener('click', closePayloads);
+
+      payloadInspectorOverlay.addEventListener('click', (e) => {
+        if (e.target === payloadInspectorOverlay) {
+          closePayloads();
+        }
+      });
+
+      payloadFilterButtons.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          payloadStore.filter = btn.dataset.filter || 'all';
+          payloadFilterButtons.forEach((b) => b.classList.toggle('active', b === btn));
+          renderPayloadInspector();
+        });
+      });
+
+      clearPayloadsBtn.addEventListener('click', () => {
+        payloadStore.records = [];
+        payloadStore.selectedId = null;
+        updatePayloadCounts();
+        renderPayloadInspector();
+      });
+
+      // Hold & Speak pointer handlers
+      speakBtn.addEventListener('pointerdown', (e) => {
+        if (voiceState.mode !== 'hold') return;
+        if (e.button !== 0 && e.pointerType === 'mouse') return;
+        if ((currentStateKey === 'dead' || currentStateKey === 'idle') && !wakeSeq.active) {
+          voiceState.suppressNextClick = true;
+          triggerWakeInit(false);
+          return;
+        }
+        e.preventDefault();
+        voiceState.holdPointerDown = true;
+        voiceState.suppressNextClick = true;
+        try { speakBtn.setPointerCapture(e.pointerId); } catch (_) {}
+        startListening({ autoSend: true });
+      });
+
+      speakBtn.addEventListener('pointerup', () => {
+        if (voiceState.mode !== 'hold' || !voiceState.holdPointerDown) return;
+        finishHoldListening();
+      });
+
+      speakBtn.addEventListener('pointercancel', () => {
+        if (voiceState.mode !== 'hold' || !voiceState.holdPointerDown) return;
+        finishHoldListening();
+      });
+
+      window.addEventListener('pointerup', () => {
+        if (voiceState.mode === 'hold' && voiceState.holdPointerDown) {
+          finishHoldListening();
+        }
+      });
+
+      // Keyboard hold support when Speak button is focused in Hold mode
+      speakBtn.addEventListener('keydown', (e) => {
+        if (voiceState.mode !== 'hold') return;
+        if ((e.code === 'Space' || e.key === 'Enter') && !e.repeat) {
+          e.preventDefault();
+          voiceState.holdPointerDown = true;
+          startListening({ autoSend: true });
+        }
+      });
+
+      speakBtn.addEventListener('keyup', (e) => {
+        if (voiceState.mode !== 'hold') return;
+        if (e.code === 'Space' || e.key === 'Enter') {
+          e.preventDefault();
+          if (voiceState.holdPointerDown) finishHoldListening();
+        }
+      });
+
       speakBtn.addEventListener('click', () => {
+        if (voiceState.suppressNextClick) {
+          voiceState.suppressNextClick = false;
+          return;
+        }
+        if (voiceState.mode === 'hold') {
+          showBanner('Hold & Speak mode active — press and hold the Hold button while talking.', 3.2, false);
+          return;
+        }
         if ((currentStateKey === 'dead' || currentStateKey === 'idle') && !wakeSeq.active) {
           triggerWakeInit(true);
           return;
@@ -3240,9 +5312,10 @@
         if (currentStateKey === 'listening') {
           const spoken = commandInput.value.trim();
           voiceState.autoSendOnEnd = false;
+          voiceState.holdPendingSend = false;
           stopListening();
-          if (spoken.length > 0) {
-            sendPrompt(spoken, 'VOICE');
+          if (voiceState.mode === 'auto' && spoken.length > 0) {
+            sendPrompt(spoken, 'audio');
           } else {
             setState('normal');
           }
@@ -3274,7 +5347,12 @@
           e.preventDefault();
           sendPrompt();
         } else if (e.key === 'Escape') {
+          if (payloadStore.isOpen) {
+            closePayloads();
+            return;
+          }
           voiceState.autoSendOnEnd = false;
+          voiceState.holdPendingSend = false;
           stopListening();
           commandInput.blur();
           if (currentStateKey === 'listening') setState('normal');
@@ -3288,6 +5366,15 @@
       modeToggleBtn.addEventListener('click', () => {
         resetIdleTimer();
         setMode(displayMode === 'clean' ? 'process' : 'clean');
+      });
+
+      disconnectMqttBtn.addEventListener('click', () => {
+        resetIdleTimer();
+        disconnectMQTT(true);
+      });
+
+      window.addEventListener('beforeunload', () => {
+        disconnectMQTT(false);
       });
 
       function isPointInCore(px, py) {
@@ -3338,9 +5425,13 @@
         if (document.activeElement === commandInput) return;
 
         const k = e.key.toLowerCase();
-        if (k === 'm') {
+        if (k === 'escape' && payloadStore.isOpen) {
+          closePayloads();
+        } else if (k === 'm') {
           resetIdleTimer();
           setMode(displayMode === 'clean' ? 'process' : 'clean');
+        } else if (k === 'p') {
+          togglePayloads();
         } else if (k === 'h') {
           toggleUI();
         } else if (e.code === 'Space') {
@@ -3356,13 +5447,22 @@
       window.JARVIS = {
         setState,
         setMode,
+        setVoiceMode,
+        setOutputMode,
         setPalette,
         setApiUrl,
+        setDecryptUrl,
+        setSource,
         setIdleTimeout,
         setWingData,
         sendPrompt,
+        runStartupCheck,
+        openPayloads,
+        closePayloads,
+        togglePayloads,
         startListening,
         stopListening,
+        disconnectMQTT: () => disconnectMQTT(true),
         pulse: triggerPulse,
         reInit: () => triggerWakeInit(false),
         toggleUI,
@@ -3507,14 +5607,36 @@
       }
 
       window.onload = function () {
+        let savedVoice = 'auto';
+        let savedOutput = HTML_CONFIG.outputMode;
+        try {
+          savedVoice = localStorage.getItem(STORAGE_KEYS.voiceMode) || 'auto';
+          savedOutput = localStorage.getItem(STORAGE_KEYS.outputMode) || HTML_CONFIG.outputMode;
+        } catch (_) {}
+
         setPalette(HTML_CONFIG.theme);
         setMode('clean');
+        setVoiceMode(savedVoice, false);
+        setOutputMode(savedOutput, false);
         updateChatIdBadge();
+        updatePayloadCounts();
+        renderInstanceBadge();
         syncDockCssVariables();
         syncCommandDockUI();
+        updateMqttDot('disconnected', 'MQTT Disconnected');
         resizeCanvas();
         triggerWakeInit(false);
         requestAnimationFrame(animate);
+
+        if (HTML_CONFIG.startupCheck) {
+          setTimeout(() => {
+            runStartupCheck();
+          }, 650);
+        } else {
+          startupState.status = 'offline';
+          startupState.lastNote = 'Auto startup check disabled';
+          renderInstanceBadge();
+        }
       };
     })();
   </script>

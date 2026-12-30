@@ -107,219 +107,277 @@ def logout_view(request):
     logout(request)
     return redirect("login")  # redirect to login page
 
-
-from datetime import datetime, timedelta, timezone
 import json
-import os
-import random
-import time
 import uuid
+from datetime import datetime, timedelta, timezone
 
-import requests
+from cryptography.fernet import Fernet, InvalidToken
 from django.http import JsonResponse
 from django.shortcuts import render
 from django.views.decorators.csrf import ensure_csrf_cookie
 from django.views.decorators.http import require_GET, require_POST
+# from django.contrib.auth.decorators import login_required
 
-EMQX_BASE_URL = "https://n5179195.ala.asia-southeast1.emqxsl.com:8443/api/v5/"
-EMQX_PUBLISH_URL = f"{EMQX_BASE_URL.rstrip('/')}/publish"
-COMMAND_TOPIC = "aura/comm1/query"
-DEFAULT_EXPIRY_SECONDS = 600
+# ==============================================================================
+# DEV HARDCODED CONFIG (move to .env / settings.py before pushing to prod)
+# ==============================================================================
+EMQX_BROKER_URL = "wss://n5179195.ala.asia-southeast1.emqxsl.com:8084/mqtt"
+EMQX_COMMAND_TOPIC = "aura/comm1/query"
+EMQX_RESPONSE_TOPIC = "aura/comm1/response"
+EMQX_USERNAME = "AuraMQTT"
+EMQX_PASSWORD = "IamIronman"
+
+# Must match AURA_CRYPTO_KEY in local brain.py
+AURA_CRYPTO_KEY = "fg_cgrbzzGgeOLC15mdX4REyMbwAfInGtSfYWSZgtjY="
+
+ALLOWED_CALL_TYPES = {"conversation", "health_check"}
+ALLOWED_INPUT_TYPES = {"text", "audio"}
+ALLOWED_OUTPUT_TYPES = {"text", "audio", "text-audio"}
+ALLOWED_CHANNELS = {"web_ui", "mobile", "cli"}
+
+CONVERSATION_TTL_SEC = 600   # 10 min
+HEALTH_CHECK_TTL_SEC = 60    # 1 min
 
 
-def generate_chat_id() -> int:
-    """Generate a random 4-digit chat ID (1000 to 9999)."""
-    return random.randint(1000, 9999)
+# ==============================================================================
+# HELPERS
+# ==============================================================================
+def _get_fernet() -> Fernet:
+    if not AURA_CRYPTO_KEY or AURA_CRYPTO_KEY == "PASTE_YOUR_FERNET_KEY_HERE":
+        raise ValueError("Set AURA_CRYPTO_KEY in views.py first.")
+    return Fernet(AURA_CRYPTO_KEY.encode("utf-8"))
 
 
-@ensure_csrf_cookie
+def _encrypt_text(fernet: Fernet, value: str | None) -> str | None:
+    if value is None:
+        return None
+    text = str(value)
+    if text == "":
+        return None
+    return fernet.encrypt(text.encode("utf-8")).decode("utf-8")
+
+
+def _decrypt_text(fernet: Fernet, token: str | None, ttl: int) -> str | None:
+    if token is None or token == "":
+        return None
+    if not isinstance(token, str):
+        raise ValueError("Encrypted field must be a string or null.")
+    return fernet.decrypt(token.encode("utf-8"), ttl=ttl).decode("utf-8")
+
+
+def _iso_utc(dt: datetime) -> str:
+    return (
+        dt.astimezone(timezone.utc)
+        .isoformat(timespec="milliseconds")
+        .replace("+00:00", "Z")
+    )
+
+
+def _normalize_meta(raw_meta, call_type: str) -> dict:
+    meta = raw_meta if isinstance(raw_meta, dict) else {}
+
+    ai = str(meta.get("ai") or "Aura").strip() or "Aura"
+    input_type = str(meta.get("input_type") or "text").strip().lower()
+    output_type = str(meta.get("output_type") or "text").strip().lower()
+    channel = str(meta.get("channel") or "web_ui").strip().lower()
+    lang = str(meta.get("lang") or "en-US").strip() or "en-US"
+
+    if input_type not in ALLOWED_INPUT_TYPES:
+        input_type = "text"
+    if output_type not in ALLOWED_OUTPUT_TYPES:
+        output_type = "text"
+    if channel not in ALLOWED_CHANNELS:
+        channel = "web_ui"
+
+    # Keep health checks silent unless explicitly overridden later
+    if call_type == "health_check":
+        input_type = "text"
+        output_type = "text"
+
+    return {
+        "ai": ai,
+        "input_type": input_type,
+        "output_type": output_type,
+        "channel": channel,
+        "lang": lang,
+    }
+
+
+def _print_payload_pair(label: str, first_title: str, first_obj: dict, second_title: str, second_obj: dict) -> None:
+    print("\n" + "=" * 68, flush=True)
+    print(f"[{label}] {first_title}:", flush=True)
+    print(json.dumps(first_obj, indent=2, ensure_ascii=False), flush=True)
+    print(f"[{label}] {second_title}:", flush=True)
+    print(json.dumps(second_obj, indent=2, ensure_ascii=False), flush=True)
+    print("=" * 68 + "\n", flush=True)
+
+
+# ==============================================================================
+# OPTIONAL TEMPLATE VIEW (ensures CSRF cookie is set on initial page load)
+# ==============================================================================
 @require_GET
-def aura_core_page(request):
-    """Render the J.A.R.V.I.S. Solar Neural-Aura frontend and set the CSRF cookie."""
+@ensure_csrf_cookie
+def jarvis_ui(request):
     return render(request, "jarvis_core.html")
 
 
-from datetime import datetime, timedelta, timezone
-import json
-import os
-import random
-import time
-import uuid
-
-import requests
-from django.http import JsonResponse
-from django.shortcuts import render
-from django.views.decorators.csrf import ensure_csrf_cookie
-from django.views.decorators.http import require_GET, require_POST
-
-EMQX_BASE_URL = "https://n5179195.ala.asia-southeast1.emqxsl.com:8443/api/v5/"
-EMQX_PUBLISH_URL = f"{EMQX_BASE_URL.rstrip('/')}/publish"
-COMMAND_TOPIC = "aura/comm1/query"
-DEFAULT_EXPIRY_SECONDS = 600
-
-
-def generate_chat_id() -> int:
-    """Generate a random 4-digit chat ID (1000 to 9999)."""
-    return random.randint(1000, 9999)
-
-
-@ensure_csrf_cookie
-@require_GET
-def aura_core_page(request):
-    """Render the J.A.R.V.I.S. Solar Neural-Aura frontend and set the CSRF cookie."""
-    return render(request, "jarvis_core.html")
-
-
+# ==============================================================================
+# 1) OUTBOUND: Browser -> Django -> returns { mqtt, payload }
+# ==============================================================================
+# @login_required  # Enable before exposing publicly since EMQX creds are returned
 @require_POST
-def send_command_view(request):
-    """Receive command payload from HTML frontend and publish to EMQX MQTT broker."""
-    started_at = time.perf_counter()
-
-    api_key = 'fd197a81'
-    api_secret = 'RV_U4179waKXxIDR'
-    if not api_key or not api_secret:
-        return JsonResponse(
-            {
-                "status": "ERROR",
-                "route": "CONFIG_ERR",
-                "response": "Server missing EMQX_API_KEY or EMQX_API_SECRET.",
-                "error": "Missing EMQX environment credentials",
-                "time_sec": 0,
-            },
-            status=500,
-        )
-
+def prepare_aura_command(request):
     try:
         body = json.loads(request.body.decode("utf-8"))
-    except (json.JSONDecodeError, UnicodeDecodeError):
+    except (UnicodeDecodeError, json.JSONDecodeError):
+        return JsonResponse({"error": "Invalid JSON body."}, status=400)
+
+    if not isinstance(body, dict):
+        return JsonResponse({"error": "JSON body must be an object."}, status=400)
+
+    command = str(body.get("command") or "").strip()
+    if not command:
+        return JsonResponse({"error": "Command cannot be empty."}, status=400)
+
+    if not EMQX_BROKER_URL or not EMQX_USERNAME or not EMQX_PASSWORD or EMQX_PASSWORD == "YOUR_EMQX_PASSWORD":
+        return JsonResponse({"error": "Set EMQX_USERNAME and EMQX_PASSWORD in views.py."}, status=500)
+
+    raw_call_type = str(body.get("Call_type") or "conversation").strip().lower()
+    if raw_call_type not in ALLOWED_CALL_TYPES:
         return JsonResponse(
-            {
-                "status": "ERROR",
-                "route": "BAD_JSON",
-                "response": "Invalid JSON payload received.",
-                "error": "Invalid JSON body",
-                "time_sec": 0,
-            },
+            {"error": f"Invalid Call_type '{raw_call_type}'. Use 'conversation' or 'health_check'."},
             status=400,
         )
 
-    command_text = str(body.get("command") or body.get("message") or "").strip()
-    if not command_text:
-        return JsonResponse(
-            {
-                "status": "ERROR",
-                "route": "EMPTY_CMD",
-                "response": "Command text cannot be empty.",
-                "error": "Empty command",
-                "time_sec": 0,
-            },
-            status=400,
-        )
+    user_name = str(body.get("user") or "Sanjay").strip() or "Sanjay"
+    source = str(body.get("source") or "Aura").strip() or "Aura"  # instance name echoed end-to-end
+    meta = _normalize_meta(body.get("Meta"), raw_call_type)
 
-    raw_chat_id = body.get("chat_id")
-    try:
-        parsed_chat_id = int(raw_chat_id) if raw_chat_id is not None else None
-        active_chat_id = (
-            parsed_chat_id
-            if parsed_chat_id is not None and 1000 <= parsed_chat_id <= 9999
-            else generate_chat_id()
-        )
-    except (TypeError, ValueError):
-        active_chat_id = generate_chat_id()
-
-    user_name = str(body.get("user") or "Sanjay").strip()
-    meta_data = body.get("Meta") if isinstance(body.get("Meta"), dict) else {"AI": "Aura"}
-    call_type = str(body.get("Call_type") or "conversation").strip()
-    requested_output = str(body.get("output") or "TEXT").strip().upper()
-
-    now = datetime.now(timezone.utc)
-    expires_at = now + timedelta(seconds=DEFAULT_EXPIRY_SECONDS)
     instance_id = str(uuid.uuid4())
-
-    command_payload = {
-        "instance_id": instance_id,
-        "chat_id": active_chat_id,
-        "user": user_name,
-        "Meta": meta_data,
-        "Call_type": call_type,
-        "command": command_text,
-        "requested_at": now.isoformat(),
-        "expires_at": expires_at.isoformat(),
-    }
-
-    emqx_body = {
-        "topic": COMMAND_TOPIC,
-        "qos": 1,
-        "retain": False,
-        "payload": json.dumps(command_payload),
-    }
+    now = datetime.now(timezone.utc)
+    ttl_sec = HEALTH_CHECK_TTL_SEC if raw_call_type == "health_check" else CONVERSATION_TTL_SEC
+    expires_at = now + timedelta(seconds=ttl_sec)
 
     try:
-        session = requests.Session()
-        # Prevent Windows from picking up PythonAnywhere's proxy.server environment setting
-        if os.name == "nt":
-            session.trust_env = False
+        fernet = _get_fernet()
+        enc_user = _encrypt_text(fernet, user_name)
+        enc_command = _encrypt_text(fernet, command)
+    except ValueError as exc:
+        return JsonResponse({"error": str(exc)}, status=500)
 
-        emqx_res = session.post(
-            EMQX_PUBLISH_URL,
-            json=emqx_body,
-            auth=(api_key, api_secret),
-            timeout=10,
-        )
-        elapsed_sec = round(time.perf_counter() - started_at, 3)
+    # Plain representation (for logging / debugging only)
+    plain_payload = {
+        "instance_id": instance_id,
+        "source": source,
+        "Meta": meta,
+        "Call_type": raw_call_type,
+        "enc": "fernet",
+        "user": user_name,
+        "command": command,
+        "requested_at": _iso_utc(now),
+        "expires_at": _iso_utc(expires_at),
+    }
 
-        if not emqx_res.ok:
-            return JsonResponse(
-                {
-                    "status": "ERROR",
-                    "route": "EMQX_ERR",
-                    "request_id": instance_id[:8],
-                    "instance_id": instance_id,
-                    "chat_id": active_chat_id,
-                    "response": f"EMQX publish rejected ({emqx_res.status_code}).",
-                    "error": emqx_res.text,
-                    "time_sec": elapsed_sec,
-                },
-                status=502,
-            )
+    # Actual payload published to aura/comm1/query
+    encrypted_payload = {
+        "instance_id": instance_id,
+        "source": source,
+        "Meta": meta,
+        "Call_type": raw_call_type,
+        "enc": "fernet",
+        "user": enc_user,
+        "command": enc_command,
+        "requested_at": plain_payload["requested_at"],
+        "expires_at": plain_payload["expires_at"],
+    }
 
-        try:
-            emqx_reply = emqx_res.json() if emqx_res.text else {}
-        except ValueError:
-            emqx_reply = {"raw": emqx_res.text}
+    _print_payload_pair(
+        "DJANGO OUT",
+        "PLAIN PAYLOAD",
+        plain_payload,
+        "ENCRYPTED MQTT PAYLOAD",
+        encrypted_payload,
+    )
 
-        return JsonResponse(
-            {
-                "status": "SUCCESS",
-                "route": "EMQX_MQTT",
-                "request_id": instance_id[:8],
-                "instance_id": instance_id,
-                "chat_id": active_chat_id,
-                "session_id": str(active_chat_id),
-                "input": command_text,
-                "output": requested_output,
-                "response": f'Sent to Aura [Chat #{active_chat_id}]: "{command_text}"',
-                "reprompt": True,
-                "time_sec": elapsed_sec,
-                "emqx_status": emqx_res.status_code,
-                "emqx_response": emqx_reply,
-                "mqtt_payload": command_payload,
-                "error": None,
-            }
-        )
-
-    except requests.exceptions.RequestException as exc:
-        elapsed_sec = round(time.perf_counter() - started_at, 3)
-        return JsonResponse(
-            {
-                "status": "ERROR",
-                "route": "NETWORK_ERR",
-                "request_id": instance_id[:8],
-                "instance_id": instance_id,
-                "chat_id": active_chat_id,
-                "response": "Failed to reach EMQX Cloud broker.",
-                "error": str(exc),
-                "time_sec": elapsed_sec,
+    return JsonResponse(
+        {
+            "mqtt": {
+                "url": EMQX_BROKER_URL,
+                "command_topic": EMQX_COMMAND_TOPIC,
+                "response_topic": EMQX_RESPONSE_TOPIC,
+                "username": EMQX_USERNAME,
+                "password": EMQX_PASSWORD,
+                "qos": 1,
+                "retain": False,
             },
-            status=504,
+            "payload": encrypted_payload,
+        }
+    )
+
+
+# ==============================================================================
+# 2) INBOUND: Browser forwards raw aura/comm1/response -> Django decrypts
+# ==============================================================================
+# @login_required
+@require_POST
+def decrypt_aura_reply(request):
+    try:
+        encrypted_reply = json.loads(request.body.decode("utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError):
+        return JsonResponse({"error": "Invalid JSON body."}, status=400)
+
+    if not isinstance(encrypted_reply, dict):
+        return JsonResponse({"error": "Reply payload must be a JSON object."}, status=400)
+
+    if encrypted_reply.get("enc") != "fernet":
+        return JsonResponse({"error": "Unsupported or missing 'enc' (expected 'fernet')."}, status=400)
+
+    required_keys = ("instance_id", "user", "command", "response")
+    missing = [k for k in required_keys if k not in encrypted_reply]
+    if missing:
+        return JsonResponse({"error": f"Missing required reply fields: {', '.join(missing)}"}, status=400)
+
+    call_type = str(encrypted_reply.get("Call_type") or "conversation").strip().lower()
+    ttl_sec = HEALTH_CHECK_TTL_SEC if call_type == "health_check" else CONVERSATION_TTL_SEC
+
+    try:
+        fernet = _get_fernet()
+        dec_user = _decrypt_text(fernet, encrypted_reply.get("user"), ttl_sec)
+        dec_command = _decrypt_text(fernet, encrypted_reply.get("command"), ttl_sec)
+        dec_response = _decrypt_text(fernet, encrypted_reply.get("response"), ttl_sec)
+        dec_link = _decrypt_text(fernet, encrypted_reply.get("link"), ttl_sec)
+        dec_error = _decrypt_text(fernet, encrypted_reply.get("error"), ttl_sec)
+    except InvalidToken:
+        return JsonResponse(
+            {"error": "Decryption failed (wrong key, tampered token, or token expired)."},
+            status=400,
         )
+    except ValueError as exc:
+        return JsonResponse({"error": str(exc)}, status=400)
+
+    decrypted_reply = {
+        "instance_id": encrypted_reply.get("instance_id"),
+        "source": encrypted_reply.get("source") or "Aura",
+        "Meta": encrypted_reply.get("Meta") if isinstance(encrypted_reply.get("Meta"), dict) else {},
+        "Call_type": call_type,
+        "enc": "fernet",
+        "status": encrypted_reply.get("status") or "SUCCESS",
+        "user": dec_user,
+        "command": dec_command,
+        "response": dec_response,
+        "link": dec_link,
+        "error": dec_error,
+        "requested_at": encrypted_reply.get("requested_at"),
+        "expires_at": encrypted_reply.get("expires_at"),
+        "responded_at": encrypted_reply.get("responded_at"),
+    }
+
+    _print_payload_pair(
+        "DJANGO IN",
+        "ENCRYPTED MQTT REPLY",
+        encrypted_reply,
+        "DECRYPTED REPLY PAYLOAD",
+        decrypted_reply,
+    )
+
+    return JsonResponse(decrypted_reply)
