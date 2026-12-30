@@ -186,16 +186,88 @@ def location_log_dashboard(request):
 def jarvis(request):
     return render(request, "Jarvis.html")
 
+#
+# from datetime import timedelta
+# from django.db.models import Max
+# from django.shortcuts import render
+# from django.utils import timezone
+# from rest_framework import viewsets
+# from rest_framework.decorators import action
+# from rest_framework.response import Response
+# from .models import DeviceTelemetry
+# from .serializers import DeviceTelemetrySerializer
+#
+#
+# def telemetry_dashboard(request):
+#     return render(request, 'APPG_Telemetry_dashboard.html')
+#
+#
+# class DeviceTelemetryViewSet(viewsets.ModelViewSet):
+#     serializer_class = DeviceTelemetrySerializer
+#
+#     # 1. All data between start_date and end_date
+#     def get_queryset(self):
+#         qs = DeviceTelemetry.objects.order_by('-logged_at')
+#         start = self.request.query_params.get('start_date')
+#         end = self.request.query_params.get('end_date')
+#         if start:
+#             qs = qs.filter(logged_at__date__gte=start)
+#         if end:
+#             qs = qs.filter(logged_at__date__lte=end)
+#         return qs
+#
+#     # 2. Latest 20 records (SQL LIMIT 20)
+#     @action(detail=False, methods=['get'], url_path='latest')
+#     def latest(self, request):
+#         qs = DeviceTelemetry.objects.order_by('-logged_at')[:20]
+#         return Response(self.get_serializer(qs, many=True).data)
+#
+#     # 3. Last 7 days latest GPS location per user
+#     @action(detail=False, methods=['get'], url_path='family-tracker')
+#     def family_tracker(self, request):
+#         cutoff = timezone.now() - timedelta(days=7)
+#         latest_ids = (
+#             DeviceTelemetry.objects
+#             .filter(logged_at__gte=cutoff, latitude__isnull=False, longitude__isnull=False)
+#             .values('username')
+#             .annotate(latest_id=Max('id'))
+#             .values_list('latest_id', flat=True)
+#         )
+#         qs = DeviceTelemetry.objects.filter(id__in=list(latest_ids)).order_by('-logged_at')
+#         return Response(self.get_serializer(qs, many=True).data)
 
-from datetime import timedelta
+from datetime import timedelta, timezone as dt_timezone
 from django.db.models import Max
+from django.db.models.functions import Trim
 from django.shortcuts import render
 from django.utils import timezone
+from django.utils.dateparse import parse_datetime
 from rest_framework import viewsets
 from rest_framework.decorators import action
 from rest_framework.response import Response
 from .models import DeviceTelemetry
 from .serializers import DeviceTelemetrySerializer
+
+# Dev MQTT config (hardcoded for dev; move to env/settings & protect with auth before production)
+MQTT_DEV_CONFIG = {
+    "broker": "n5179195.ala.asia-southeast1.emqxsl.com",
+    "tcp_port": 8883,
+    "ws_url": "wss://n5179195.ala.asia-southeast1.emqxsl.com:8084/mqtt",
+    "username": "AuraMQTT",
+    "password": "IamIronman",
+    "topic": "aura/get-telemetry",
+    "qos": 1,
+    "retain": True,
+    "fields": [
+        "target_user",
+        "request_send",
+        "last_request_user",
+        "last_request_send",
+        "last_request_status",
+        "last_http_code",
+        "last_updated_at",
+    ],
+}
 
 
 def telemetry_dashboard(request):
@@ -236,10 +308,86 @@ class DeviceTelemetryViewSet(viewsets.ModelViewSet):
         qs = DeviceTelemetry.objects.filter(id__in=list(latest_ids)).order_by('-logged_at')
         return Response(self.get_serializer(qs, many=True).data)
 
+    # 4. All unique users (latest telemetry record per distinct username)
+    @action(detail=False, methods=['get'], url_path='unique-users')
+    def unique_users(self, request):
+        latest_ids = (
+            DeviceTelemetry.objects
+            .exclude(username__isnull=True)
+            .exclude(username__exact='')
+            .values('username')
+            .annotate(latest_id=Max('id'))
+            .values_list('latest_id', flat=True)
+        )
+        qs = DeviceTelemetry.objects.filter(id__in=list(latest_ids)).order_by('-logged_at')
+        return Response(self.get_serializer(qs, many=True).data)
+
+    # 5. MQTT settings/credentials fetched by the Web UI on request confirmation (DEV ONLY)
+    @action(detail=False, methods=['get'], url_path='mqtt-config')
+    def mqtt_config(self, request):
+        return Response(MQTT_DEV_CONFIG)
+
+    # 6. Check latest telemetry record for username with Remarks containing "MqttRequest"
+    @action(detail=False, methods=['get'], url_path='mqtt-result')
+    def mqtt_result(self, request):
+        username = (request.query_params.get('username') or '').strip()
+        since_raw = (request.query_params.get('since') or '').strip()
+
+        if not username:
+            return Response({"error": "username query parameter is required"}, status=400)
+
+        record = (
+            DeviceTelemetry.objects
+            .annotate(username_trimmed=Trim('username'))
+            .filter(username_trimmed__iexact=username, Remarks__icontains='MqttRequest')
+            .order_by('-logged_at', '-id')
+            .first()
+        )
+
+        is_fresh = False
+        if record and since_raw:
+            since_dt = parse_datetime(since_raw)
+            if since_dt is not None:
+                if timezone.is_naive(since_dt):
+                    since_dt = timezone.make_aware(since_dt, dt_timezone.utc)
+                rec_dt = record.logged_at
+                if rec_dt is not None:
+                    if timezone.is_naive(rec_dt):
+                        rec_dt = timezone.make_aware(rec_dt, dt_timezone.utc)
+                    # 5s tolerance for browser/server/device clock skew
+                    is_fresh = rec_dt >= (since_dt - timedelta(seconds=5))
+
+        return Response({
+            "username": username,
+            "found": record is not None,
+            "is_fresh": is_fresh,
+            "record": self.get_serializer(record).data if record else None,
+        })
+
+
 import json
 from django.http import JsonResponse
 from django.shortcuts import render
-from .models import LatchedPage
+from django.utils import timezone
+from .models import LatchedPage, SavedLatch
+
+
+def _serialize_latch(item):
+    return {
+        "id": item.id,
+        "name": item.name,
+        "created_at": timezone.localtime(item.created_at).strftime("%d %b %Y, %H:%M"),
+    }
+
+
+def _parse_latch_id(data):
+    raw_id = data.get("id")
+    if isinstance(raw_id, bool):
+        return None
+    try:
+        return int(raw_id)
+    except (TypeError, ValueError):
+        return None
 
 
 def customizer_view(request):
@@ -251,16 +399,54 @@ def customizer_view(request):
         except json.JSONDecodeError:
             return JsonResponse({"ok": False, "error": "Invalid JSON"}, status=400)
 
+        if not isinstance(data, dict):
+            return JsonResponse({"ok": False, "error": "Invalid payload"}, status=400)
+
         action = data.get("action")
 
         if action == "latch":
             code = data.get("html", "")
-            if not code.strip():
+            if not isinstance(code, str) or not code.strip():
                 return JsonResponse({"ok": False, "error": "Empty HTML"}, status=400)
             slot.html_content = code
             slot.is_latched = True
             slot.save()
             return JsonResponse({"ok": True})
+
+        if action == "save":
+            code = data.get("html", "")
+            if not isinstance(code, str) or not code.strip():
+                return JsonResponse({"ok": False, "error": "Empty HTML"}, status=400)
+            raw_name = data.get("name", "")
+            name = raw_name.strip()[:120] if isinstance(raw_name, str) else ""
+            if not name:
+                name = timezone.localtime().strftime("Latch %d %b, %H:%M")
+            saved = SavedLatch.objects.create(name=name, html_content=code)
+            return JsonResponse({"ok": True, "latch": _serialize_latch(saved)})
+
+        if action == "latch_saved":
+            latch_id = _parse_latch_id(data)
+            if latch_id is None:
+                return JsonResponse({"ok": False, "error": "Invalid latch id"}, status=400)
+            try:
+                saved = SavedLatch.objects.get(pk=latch_id)
+            except SavedLatch.DoesNotExist:
+                return JsonResponse({"ok": False, "error": "Saved latch not found"}, status=404)
+            slot.html_content = saved.html_content
+            slot.is_latched = True
+            slot.save()
+            return JsonResponse({"ok": True, "html": saved.html_content})
+
+        if action == "delete":
+            latch_id = _parse_latch_id(data)
+            if latch_id is None:
+                return JsonResponse({"ok": False, "error": "Invalid latch id"}, status=400)
+            try:
+                saved = SavedLatch.objects.get(pk=latch_id)
+            except SavedLatch.DoesNotExist:
+                return JsonResponse({"ok": False, "error": "Saved latch not found"}, status=404)
+            saved.delete()
+            return JsonResponse({"ok": True, "id": latch_id})
 
         if action == "unlatch":
             slot.html_content = ""
@@ -270,7 +456,9 @@ def customizer_view(request):
 
         return JsonResponse({"ok": False, "error": "Unknown action"}, status=400)
 
+    saved_latches = [_serialize_latch(item) for item in SavedLatch.objects.all()]
     return render(request, "APPG_customizer.html", {
         "is_latched": slot.is_latched,
         "html_content": slot.html_content if slot.is_latched else "",
+        "saved_latches": saved_latches,
     })

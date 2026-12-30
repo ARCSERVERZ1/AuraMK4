@@ -99,3 +99,13 @@ class LatchedPage(models.Model):
     def get_slot(cls):
         obj, _ = cls.objects.get_or_create(pk=1)
         return obj
+class SavedLatch(models.Model):
+    name = models.CharField(max_length=120)
+    html_content = models.TextField()
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at", "-id"]
+
+    def __str__(self):
+        return self.name

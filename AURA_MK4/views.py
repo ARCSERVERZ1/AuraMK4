@@ -215,11 +215,14 @@ def _print_payload_pair(label: str, first_title: str, first_obj: dict, second_ti
 # ==============================================================================
 # OPTIONAL TEMPLATE VIEW (ensures CSRF cookie is set on initial page load)
 # ==============================================================================
+
+@login_required
 @require_GET
 @ensure_csrf_cookie
 def jarvis_ui(request):
-    return render(request, "jarvis_core.html")
-
+    return render(request, "jarvis_core.html", {
+        "cnext": request.user.get_username(),
+    })
 
 # ==============================================================================
 # 1) OUTBOUND: Browser -> Django -> returns { mqtt, payload }

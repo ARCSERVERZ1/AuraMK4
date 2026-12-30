@@ -26,9 +26,12 @@
     };
   </script>
 
-  <!-- Leaflet CSS & JS (Cloudflare CDN - 100% Free, No API Key) -->
+  <!-- Leaflet CSS & JS (Cloudflare CDN - Free, No API Key) -->
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css" crossorigin="anonymous" referrerpolicy="no-referrer" />
   <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+
+  <!-- MQTT.js Browser Client (Connects over WSS from Web UI) -->
+  <script src="https://unpkg.com/mqtt/dist/mqtt.min.js" crossorigin="anonymous"></script>
 
   <style>
     /* Dark theme base & scrollbars */
@@ -97,6 +100,10 @@
         <button id="tab-history" onclick="switchTab('history')"
           class="px-3.5 py-2 rounded-lg text-xs sm:text-sm font-medium transition whitespace-nowrap border border-transparent">
           History
+        </button>
+        <button id="tab-request" onclick="switchTab('request')"
+          class="px-3.5 py-2 rounded-lg text-xs sm:text-sm font-medium transition whitespace-nowrap border border-transparent">
+          Request Location
         </button>
       </nav>
 
@@ -185,7 +192,7 @@
     </section>
 
     <!-- ==================== TAB 2: FAMILY TRACKER (7d) ==================== -->
-    <section id="view-tracker" class="hidden space-y-4">
+    <section id="view-tracker" class="hidden space-y-3">
       <!-- Inline Error Banner -->
       <div id="tracker-error" class="hidden rounded-xl bg-red-950/40 border border-red-500/40 px-4 py-3 flex flex-wrap items-center justify-between gap-3">
         <span id="tracker-error-msg" class="text-xs sm:text-sm text-red-200">Failed to load family tracker locations.</span>
@@ -194,44 +201,80 @@
         </button>
       </div>
 
-      <!-- Split Layout: Left User Cards + Right Full-Height Free Map -->
-      <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
-        <!-- Left Sidebar -->
-        <div class="lg:col-span-4 flex flex-col gap-3 max-h-[72vh] overflow-y-auto pr-0.5">
-          <div id="tracker-loading" class="hidden bg-[#111827] border border-[#1f2937] rounded-xl py-12 text-center">
-            <div class="w-7 h-7 mx-auto rounded-full border-2 border-gray-700 border-t-cyan-400 animate-spin mb-2.5"></div>
-            <p class="text-xs text-gray-400">Loading locations...</p>
-          </div>
-          <div id="tracker-cards" class="space-y-3"></div>
+      <!-- Full-Width Large Map Canvas -->
+      <div id="tracker-map-wrap" class="relative w-full bg-[#111827] border border-[#1f2937] rounded-xl overflow-hidden h-[66vh] min-h-[480px] sm:h-[70vh] sm:min-h-[540px] transition-[height] duration-200">
+        <div id="tracker-map" class="osm-dark w-full h-full z-0"></div>
+
+        <!-- Free Map Layer Switcher (Dark / Street / Satellite) -->
+        <div class="absolute top-3 right-3 z-[400] flex items-center gap-1 bg-[#0b0f19]/90 backdrop-blur-md p-1 rounded-lg border border-[#1f2937] shadow-lg">
+          <button onclick="setMapStyle('dark')" data-map-style="dark"
+            class="map-style-btn px-2.5 py-1 rounded-md text-[11px] font-medium bg-cyan-500/20 text-cyan-300 border border-cyan-500/40 transition">
+            Dark
+          </button>
+          <button onclick="setMapStyle('street')" data-map-style="street"
+            class="map-style-btn px-2.5 py-1 rounded-md text-[11px] font-medium text-gray-400 hover:text-gray-200 border border-transparent transition">
+            Street
+          </button>
+          <button onclick="setMapStyle('satellite')" data-map-style="satellite"
+            class="map-style-btn px-2.5 py-1 rounded-md text-[11px] font-medium text-gray-400 hover:text-gray-200 border border-transparent transition">
+            Satellite
+          </button>
         </div>
 
-        <!-- Right Map Panel -->
-        <div class="lg:col-span-8 relative bg-[#111827] border border-[#1f2937] rounded-xl overflow-hidden min-h-[480px] lg:h-[72vh]">
-          <div id="tracker-map" class="osm-dark w-full h-full min-h-[480px] z-0"></div>
+        <!-- Centered Empty Overlay when no GPS coordinates exist -->
+        <div id="tracker-map-empty" class="hidden absolute inset-0 z-[400] pointer-events-none flex items-center justify-center p-4">
+          <div class="bg-[#111827]/90 backdrop-blur-sm border border-[#1f2937] rounded-xl px-5 py-3.5 text-center shadow-xl">
+            <p class="text-sm font-medium text-gray-300">No telemetry records found</p>
+            <p class="text-xs text-gray-500 mt-0.5">No GPS locations available in the last 7 days.</p>
+          </div>
+        </div>
+      </div>
 
-          <!-- Free Map Layer Switcher (Dark / Street / Satellite) -->
-          <div class="absolute top-3 right-3 z-[400] flex items-center gap-1 bg-[#0b0f19]/90 backdrop-blur-md p-1 rounded-lg border border-[#1f2937] shadow-lg">
-            <button onclick="setMapStyle('dark')" data-map-style="dark"
-              class="map-style-btn px-2.5 py-1 rounded-md text-[11px] font-medium bg-cyan-500/20 text-cyan-300 border border-cyan-500/40 transition">
-              Dark
-            </button>
-            <button onclick="setMapStyle('street')" data-map-style="street"
-              class="map-style-btn px-2.5 py-1 rounded-md text-[11px] font-medium text-gray-400 hover:text-gray-200 border border-transparent transition">
-              Street
-            </button>
-            <button onclick="setMapStyle('satellite')" data-map-style="satellite"
-              class="map-style-btn px-2.5 py-1 rounded-md text-[11px] font-medium text-gray-400 hover:text-gray-200 border border-transparent transition">
-              Satellite
-            </button>
+      <!-- Collapsible Bottom Horizontal Family Strip -->
+      <div class="bg-[#111827] border border-[#1f2937] rounded-xl overflow-hidden">
+        <!-- Tray Header -->
+        <div class="px-4 py-2.5 flex items-center justify-between gap-3">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <span class="text-xs sm:text-sm font-semibold text-gray-100 whitespace-nowrap">Family Members</span>
+            <span id="tracker-tray-count" class="px-2 py-0.5 rounded-full bg-[#0b0f19] border border-[#1f2937] text-[11px] font-mono text-cyan-300">0</span>
+            <span class="hidden md:inline text-xs text-gray-500 truncate">Scroll left / right &bull; Click a card to focus on map</span>
           </div>
 
-          <!-- Centered Empty Overlay when no GPS coordinates exist -->
-          <div id="tracker-map-empty" class="hidden absolute inset-0 z-[400] pointer-events-none flex items-center justify-center p-4">
-            <div class="bg-[#111827]/90 backdrop-blur-sm border border-[#1f2937] rounded-xl px-5 py-3.5 text-center shadow-xl">
-              <p class="text-sm font-medium text-gray-300">No telemetry records found</p>
-              <p class="text-xs text-gray-500 mt-0.5">No GPS locations available in the last 7 days.</p>
+          <div class="flex items-center gap-2 shrink-0">
+            <!-- Horizontal Scroll Controls -->
+            <div id="tracker-scroll-btns" class="hidden sm:flex items-center gap-1">
+              <button type="button" onclick="scrollTrackerStrip(-1)" title="Scroll left"
+                class="p-1.5 rounded-lg bg-[#0b0f19] hover:bg-[#1f2937] border border-[#1f2937] text-gray-300 hover:text-white transition">
+                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="m15 18-6-6 6-6" />
+                </svg>
+              </button>
+              <button type="button" onclick="scrollTrackerStrip(1)" title="Scroll right"
+                class="p-1.5 rounded-lg bg-[#0b0f19] hover:bg-[#1f2937] border border-[#1f2937] text-gray-300 hover:text-white transition">
+                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="m9 18 6-6-6-6" />
+                </svg>
+              </button>
             </div>
+
+            <!-- Collapse / Expand Toggle -->
+            <button id="tracker-tray-toggle" type="button" onclick="toggleTrackerTray()" aria-expanded="true"
+              class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#0b0f19] hover:bg-[#1f2937] border border-[#1f2937] text-xs font-medium text-gray-200 transition">
+              <span id="tracker-tray-label">Collapse</span>
+              <svg id="tracker-tray-chevron" class="w-3.5 h-3.5 text-cyan-400 transition-transform duration-200" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="m6 9 6 6 6-6" />
+              </svg>
+            </button>
           </div>
+        </div>
+
+        <!-- Collapsible Horizontal Scroll Body -->
+        <div id="tracker-tray-body" class="px-4 pb-3 pt-1 border-t border-[#1f2937]">
+          <div id="tracker-loading" class="hidden py-6 text-center">
+            <div class="w-6 h-6 mx-auto rounded-full border-2 border-gray-700 border-t-cyan-400 animate-spin mb-2"></div>
+            <p class="text-xs text-gray-400">Loading locations...</p>
+          </div>
+          <div id="tracker-cards" class="flex flex-nowrap gap-3 overflow-x-auto pb-2 scroll-smooth snap-x snap-mandatory"></div>
         </div>
       </div>
     </section>
@@ -383,7 +426,124 @@
         </div>
       </div>
     </section>
+
+    <!-- ==================== TAB 5: REQUEST LOCATION (MQTT) ==================== -->
+    <section id="view-request" class="hidden space-y-4">
+      <!-- Inline Error Banner -->
+      <div id="request-error" class="hidden rounded-xl bg-red-950/40 border border-red-500/40 px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+        <span id="request-error-msg" class="text-xs sm:text-sm text-red-200">Failed to load unique users.</span>
+        <button onclick="loadUniqueUsers()" class="px-3 py-1.5 rounded-lg bg-red-500/20 hover:bg-red-500/30 border border-red-500/40 text-xs font-medium text-red-200 transition">
+          Retry
+        </button>
+      </div>
+
+      <!-- MQTT Retained Topic Status Card -->
+      <div class="bg-[#111827] border border-[#1f2937] rounded-xl p-4 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div class="flex flex-wrap items-center gap-2.5 min-w-0">
+            <h2 class="text-sm font-semibold text-white">MQTT Telemetry Request</h2>
+            <span id="mqtt-topic-label" class="px-2 py-0.5 rounded bg-[#0b0f19] border border-[#1f2937] text-[11px] font-mono text-gray-400">aura/get-telemetry</span>
+            <span id="mqtt-conn-badge" class="px-2 py-0.5 rounded-full bg-gray-800 border border-gray-700 text-[11px] font-medium text-gray-300">Idle</span>
+          </div>
+
+          <div class="flex items-center gap-2">
+            <button type="button" onclick="readMqttTopicState()"
+              class="px-3 py-1.5 rounded-lg bg-[#0b0f19] hover:bg-[#1f2937] border border-[#1f2937] hover:border-cyan-500/40 text-xs font-medium text-cyan-300 transition">
+              Read Topic
+            </button>
+            <button type="button" onclick="openClearConfirm()"
+              class="px-3 py-1.5 rounded-lg bg-red-500/10 hover:bg-red-500/20 border border-red-500/40 text-xs font-medium text-red-300 transition">
+              Clear Request
+            </button>
+          </div>
+        </div>
+
+        <div id="mqtt-topic-state" class="text-xs text-gray-400 bg-[#0b0f19] border border-[#1f2937] rounded-lg px-3.5 py-2.5">
+          Click <span class="text-gray-200 font-medium">Ask Location</span> on any user card below (or <span class="text-gray-200 font-medium">Read Topic</span>) to inspect and manage the retained MQTT payload.
+        </div>
+      </div>
+
+      <!-- Active Request / MqttRequest Record Panel -->
+      <div id="mqtt-result-panel" class="hidden bg-[#111827] border border-[#1f2937] rounded-xl p-4 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div class="flex flex-wrap items-center gap-2.5">
+            <h3 id="mqtt-result-title" class="text-sm font-semibold text-white">Request Status</h3>
+            <span id="mqtt-result-badge" class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold border border-gray-700 bg-gray-800 text-gray-300">Checking</span>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2">
+            <button type="button" onclick="checkMqttResultNow()"
+              class="px-3 py-1.5 rounded-lg bg-[#0b0f19] hover:bg-[#1f2937] border border-[#1f2937] text-xs font-medium text-cyan-300 transition">
+              Check Now
+            </button>
+            <button id="mqtt-stop-poll-btn" type="button" onclick="stopMqttPolling(true)"
+              class="hidden px-3 py-1.5 rounded-lg bg-[#0b0f19] hover:bg-[#1f2937] border border-[#1f2937] text-xs font-medium text-gray-300 transition">
+              Stop Polling
+            </button>
+            <button type="button" onclick="openClearConfirm()"
+              class="px-3 py-1.5 rounded-lg bg-red-500/10 hover:bg-red-500/20 border border-red-500/40 text-xs font-medium text-red-300 transition">
+              Clear Request
+            </button>
+          </div>
+        </div>
+
+        <p id="mqtt-poll-meta" class="text-xs font-mono text-gray-400"></p>
+        <div id="mqtt-result-body"></div>
+      </div>
+
+      <!-- Unique Users Header & Search -->
+      <div class="bg-[#111827] border border-[#1f2937] rounded-xl p-4 flex flex-wrap items-center justify-between gap-3">
+        <input id="request-search" type="text" placeholder="Search unique user or device model..."
+          class="flex-1 min-w-[220px] max-w-md px-3.5 py-2 bg-[#0b0f19] border border-[#1f2937] rounded-lg text-xs sm:text-sm text-gray-100 placeholder-gray-500 focus:outline-none focus:border-cyan-500/60" />
+        <span id="request-users-count" class="text-xs font-mono text-gray-400">0 users</span>
+      </div>
+
+      <!-- Loading & Empty -->
+      <div id="request-loading" class="hidden bg-[#111827] border border-[#1f2937] rounded-xl py-12 text-center">
+        <div class="w-7 h-7 mx-auto rounded-full border-2 border-gray-700 border-t-cyan-400 animate-spin mb-2.5"></div>
+        <p class="text-xs text-gray-400">Loading unique users...</p>
+      </div>
+      <div id="request-empty" class="hidden bg-[#111827] border border-[#1f2937] rounded-xl py-12 text-center">
+        <p class="text-sm font-medium text-gray-300">No unique users found</p>
+      </div>
+
+      <!-- Unique Users Grid -->
+      <div id="request-users-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+    </section>
   </main>
+
+  <!-- ==================== CONFIRMATION MODAL ==================== -->
+  <div id="confirm-modal-backdrop" onclick="closeConfirmModal()"
+    class="hidden fixed inset-0 z-40 bg-black/70 backdrop-blur-[2px]"></div>
+
+  <div id="confirm-modal" role="dialog" aria-modal="true" aria-labelledby="confirm-modal-title"
+    class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 pointer-events-none">
+    <div class="pointer-events-auto w-full max-w-md bg-[#111827] border border-[#1f2937] rounded-2xl shadow-2xl overflow-hidden">
+      <div class="px-5 py-4 border-b border-[#1f2937] bg-[#0b0f19]/70 flex items-center justify-between gap-3">
+        <h3 id="confirm-modal-title" class="text-base font-semibold text-white">Confirm Action</h3>
+        <button type="button" onclick="closeConfirmModal()" aria-label="Close confirmation"
+          class="p-1 rounded-lg text-gray-400 hover:text-white hover:bg-[#1f2937] transition">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M18 6 6 18M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+      <div class="p-5 space-y-3">
+        <p id="confirm-modal-desc" class="text-sm text-gray-200"></p>
+        <p id="confirm-modal-meta" class="text-xs font-mono text-gray-400 bg-[#0b0f19] border border-[#1f2937] rounded-lg px-3 py-2"></p>
+      </div>
+      <div class="px-5 py-3.5 border-t border-[#1f2937] bg-[#0b0f19]/50 flex items-center justify-end gap-2.5">
+        <button type="button" onclick="closeConfirmModal()"
+          class="px-4 py-2 rounded-lg bg-[#111827] hover:bg-[#1f2937] border border-[#1f2937] text-xs sm:text-sm font-medium text-gray-200 transition">
+          Cancel
+        </button>
+        <button id="confirm-modal-ok" type="button" onclick="executeConfirmedAction()"
+          class="px-4 py-2 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-xs sm:text-sm font-medium text-white transition">
+          Yes, Proceed
+        </button>
+      </div>
+    </div>
+  </div>
 
   <!-- ==================== RIGHT-SIDE DETAIL DRAWER ==================== -->
   <div id="drawer-backdrop" onclick="closeDrawer()"
@@ -418,8 +578,21 @@
     const API_URLS = {
       latest: domain + "/appg/telemetry/api/latest/",
       familyTracker: domain + "/appg/telemetry/api/family-tracker/",
-      history: domain + "/appg/telemetry/api/"
+      history: domain + "/appg/telemetry/api/",
+      uniqueUsers: domain + "/appg/telemetry/api/unique-users/",
+      mqttConfig: domain + "/appg/telemetry/api/mqtt-config/",
+      mqttResult: domain + "/appg/telemetry/api/mqtt-result/"
     };
+
+    const DEFAULT_MQTT_FIELDS = [
+      "target_user",
+      "request_send",
+      "last_request_user",
+      "last_request_send",
+      "last_request_status",
+      "last_http_code",
+      "last_updated_at"
+    ];
 
     // ==================== STATE ====================
     let activeTab = 'latest';
@@ -433,6 +606,7 @@
     let trackerRecords = [];
     let zeroLocationRecords = [];
     let trackerLoaded = false;
+    let trackerTrayCollapsed = false;
     let selectedUser = null;
     let map = null;
     let baseTileLayer = null;
@@ -449,11 +623,30 @@
     let pageSize = 25;
     let currentPage = 1;
 
+    // Tab 5: Request Location (MQTT + MqttRequest check)
+    let uniqueUsersAll = [];
+    let uniqueUsersView = [];
+    let uniqueUsersLoaded = false;
+    let mqttConfigCache = null;
+    let pendingConfirmAction = null;
+    let activeRequest = {
+      username: '',
+      sinceIso: '',
+      pollTimer: null,
+      attempts: 0,
+      maxAttempts: 30,
+      record: null
+    };
+
     // ==================== FETCH & UTILITIES ====================
-    async function fetchList(url) {
+    async function fetchJson(url) {
       const res = await fetch(url, { headers: { Accept: 'application/json' } });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const data = await res.json();
+      return res.json();
+    }
+
+    async function fetchList(url) {
+      const data = await fetchJson(url);
       if (Array.isArray(data)) return data;
       if (data && Array.isArray(data.results)) return data.results;
       if (data && Array.isArray(data.data)) return data.data;
@@ -560,7 +753,7 @@
       el.className = 'px-4 py-2.5 rounded-lg bg-[#111827] border border-[#1f2937] text-xs font-medium text-gray-200 shadow-lg';
       el.textContent = msg;
       box.appendChild(el);
-      setTimeout(() => el.remove(), 2200);
+      setTimeout(() => el.remove(), 2600);
     }
 
     // ==================== SHARED TABLE CELLS ====================
@@ -648,7 +841,7 @@
     // ==================== TAB NAVIGATION ====================
     function switchTab(tab) {
       activeTab = tab;
-      ['latest', 'tracker', 'zerogps', 'history'].forEach((t) => {
+      ['latest', 'tracker', 'zerogps', 'history', 'request'].forEach((t) => {
         const active = t === tab;
         document.getElementById(`view-${t}`).classList.toggle('hidden', !active);
         const btn = document.getElementById(`tab-${t}`);
@@ -666,7 +859,7 @@
           } else {
             renderTracker(true);
           }
-          setTimeout(() => map && map.invalidateSize(true), 150);
+          setTimeout(() => map && map.invalidateSize(true), 180);
         });
       } else if (tab === 'zerogps') {
         if (!trackerLoaded) {
@@ -676,6 +869,8 @@
         }
       } else if (tab === 'history' && !historyLoaded) {
         loadHistory();
+      } else if (tab === 'request' && !uniqueUsersLoaded) {
+        loadUniqueUsers();
       }
     }
 
@@ -685,6 +880,7 @@
       try {
         if (activeTab === 'latest') await loadLatest();
         else if (activeTab === 'tracker' || activeTab === 'zerogps') await loadTracker();
+        else if (activeTab === 'request') await loadUniqueUsers();
         else await loadHistory();
       } finally {
         setTimeout(() => icon.classList.remove('animate-spin'), 300);
@@ -753,7 +949,38 @@
       tbody.innerHTML = latestView.map((r, i) => rowHtml(r, i, 'latest')).join('');
     }
 
-    // ==================== TAB 2 & 3: FAMILY TRACKER (NON 0,0) & 0,0 LOCATION ====================
+    // ==================== TAB 2 & 3: FAMILY TRACKER (LARGE MAP + COLLAPSIBLE BOTTOM STRIP) ====================
+    function toggleTrackerTray() {
+      trackerTrayCollapsed = !trackerTrayCollapsed;
+      const body = document.getElementById('tracker-tray-body');
+      const label = document.getElementById('tracker-tray-label');
+      const chevron = document.getElementById('tracker-tray-chevron');
+      const toggleBtn = document.getElementById('tracker-tray-toggle');
+      const scrollBtns = document.getElementById('tracker-scroll-btns');
+      const mapWrap = document.getElementById('tracker-map-wrap');
+
+      body.classList.toggle('hidden', trackerTrayCollapsed);
+      scrollBtns.classList.toggle('sm:flex', !trackerTrayCollapsed);
+      scrollBtns.classList.toggle('sm:hidden', trackerTrayCollapsed);
+      toggleBtn.setAttribute('aria-expanded', String(!trackerTrayCollapsed));
+      label.textContent = trackerTrayCollapsed ? 'Expand' : 'Collapse';
+      chevron.classList.toggle('rotate-180', trackerTrayCollapsed);
+
+      mapWrap.className = trackerTrayCollapsed
+        ? 'relative w-full bg-[#111827] border border-[#1f2937] rounded-xl overflow-hidden h-[78vh] min-h-[560px] sm:h-[81vh] sm:min-h-[620px] transition-[height] duration-200'
+        : 'relative w-full bg-[#111827] border border-[#1f2937] rounded-xl overflow-hidden h-[66vh] min-h-[480px] sm:h-[70vh] sm:min-h-[540px] transition-[height] duration-200';
+
+      if (map) {
+        requestAnimationFrame(() => map.invalidateSize(true));
+        setTimeout(() => map && map.invalidateSize(true), 240);
+      }
+    }
+
+    function scrollTrackerStrip(direction) {
+      const strip = document.getElementById('tracker-cards');
+      if (strip) strip.scrollBy({ left: direction * 300, behavior: 'smooth' });
+    }
+
     function createFreeTileLayer(style, useEsriFallback = false) {
       if (style === 'satellite') {
         return L.tileLayer(
@@ -775,7 +1002,6 @@
         );
       }
 
-      // 100% Free OpenStreetMap tiles (no API key required)
       const osmLayer = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
         attribution: '&copy; OpenStreetMap contributors',
         maxZoom: 19,
@@ -855,6 +1081,7 @@
       } finally {
         loading.classList.add('hidden');
         zeroLoading.classList.add('hidden');
+        document.getElementById('tracker-tray-count').textContent = trackerRecords.length;
         if (activeTab === 'tracker') renderTracker(true);
         renderZeroLocation();
       }
@@ -888,12 +1115,14 @@
       markersByUser = {};
 
       const cardsEl = document.getElementById('tracker-cards');
+      const prevScrollLeft = cardsEl.scrollLeft;
       const emptyOverlay = document.getElementById('tracker-map-empty');
+      document.getElementById('tracker-tray-count').textContent = trackerRecords.length;
 
       if (!trackerRecords.length) {
         emptyOverlay.classList.remove('hidden');
         cardsEl.innerHTML = `
-          <div class="bg-[#111827] border border-[#1f2937] rounded-xl p-6 text-center">
+          <div class="w-full py-4 text-center">
             <p class="text-sm font-medium text-gray-300">No telemetry records found</p>
           </div>`;
         return;
@@ -942,30 +1171,33 @@
 
         const cardBorder = isSelected
           ? 'border-cyan-500/60 bg-[#161f33]'
-          : 'border-[#1f2937] bg-[#111827] hover:border-gray-600';
+          : 'border-[#1f2937] bg-[#0b0f19] hover:border-gray-600';
 
         return `
-          <div onclick="focusTrackerUser(${idx})" class="rounded-xl border p-4 cursor-pointer transition ${cardBorder}">
+          <div onclick="focusTrackerUser(${idx})"
+            class="shrink-0 w-[250px] sm:w-[270px] snap-start rounded-xl border p-3.5 cursor-pointer transition ${cardBorder}">
             <div class="flex items-start justify-between gap-2">
               <div class="min-w-0">
                 <div class="flex items-center gap-2">
                   <span class="text-sm font-semibold text-white truncate">${esc(user)}</span>
                   ${r.sos_flag ? '<span class="sos-pulse px-1.5 py-0.5 rounded bg-red-500/20 border border-red-500/40 text-red-400 text-[10px] font-bold">SOS</span>' : ''}
                 </div>
-                <p class="text-xs text-gray-400 truncate mt-0.5">${esc(r.device_model || 'Unknown Device')}</p>
+                <p class="text-[11px] text-gray-400 truncate mt-0.5">${esc(r.device_model || 'Unknown Device')}</p>
               </div>
               <span class="text-[11px] font-mono text-gray-400 shrink-0">${fmtRelative(lastSeen)}</span>
             </div>
 
-            <div class="mt-3 pt-3 border-t border-[#1f2937] flex items-center justify-between gap-3">
+            <div class="mt-2.5 pt-2.5 border-t border-[#1f2937] flex items-center justify-between gap-3">
               ${batteryHtml(r.battery_level, r.is_charging)}
               <a href="${link}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()"
-                class="px-2.5 py-1.5 rounded-lg bg-cyan-500/10 hover:bg-cyan-500/20 border border-cyan-500/30 text-cyan-300 text-xs font-medium shrink-0 transition">
-                Google Maps
+                class="px-2.5 py-1 rounded-lg bg-cyan-500/10 hover:bg-cyan-500/20 border border-cyan-500/30 text-cyan-300 text-[11px] font-medium shrink-0 transition">
+                Maps
               </a>
             </div>
           </div>`;
       }).join('');
+
+      cardsEl.scrollLeft = prevScrollLeft;
 
       if (fitBounds && bounds.length && map) {
         map.invalidateSize(true);
@@ -1168,6 +1400,536 @@
       showToast(`Exported ${historyFiltered.length} records`);
     }
 
+    // ==================== TAB 5: REQUEST LOCATION (MQTT) ====================
+    async function loadUniqueUsers() {
+      const errBox = document.getElementById('request-error');
+      const loading = document.getElementById('request-loading');
+      const empty = document.getElementById('request-empty');
+      const grid = document.getElementById('request-users-grid');
+
+      errBox.classList.add('hidden');
+      empty.classList.add('hidden');
+      grid.innerHTML = '';
+      loading.classList.remove('hidden');
+
+      try {
+        uniqueUsersAll = await fetchList(API_URLS.uniqueUsers);
+        uniqueUsersLoaded = true;
+      } catch (err) {
+        uniqueUsersAll = [];
+        document.getElementById('request-error-msg').textContent = `Unable to load unique users (${err.message}).`;
+        errBox.classList.remove('hidden');
+      } finally {
+        loading.classList.add('hidden');
+        renderUniqueUsers();
+      }
+    }
+
+    function renderUniqueUsers() {
+      const q = document.getElementById('request-search').value.trim().toLowerCase();
+      uniqueUsersView = uniqueUsersAll.filter((r) => {
+        if (!q) return true;
+        return [r.username, r.device_model, r.network_type]
+          .filter(Boolean)
+          .join(' ')
+          .toLowerCase()
+          .includes(q);
+      });
+
+      document.getElementById('request-users-count').textContent =
+        `${uniqueUsersView.length} ${uniqueUsersView.length === 1 ? 'user' : 'users'}`;
+
+      const grid = document.getElementById('request-users-grid');
+      const empty = document.getElementById('request-empty');
+
+      if (!uniqueUsersView.length) {
+        grid.innerHTML = '';
+        empty.classList.remove('hidden');
+        return;
+      }
+      empty.classList.add('hidden');
+
+      grid.innerHTML = uniqueUsersView.map((r, idx) => {
+        const user = r.username || 'Unknown';
+        const lastSeen = r.logged_at || r.timestamp;
+        const gpsBadge = hasGps(r)
+          ? (isZeroCoords(r)
+              ? '<span class="px-2 py-0.5 rounded bg-gray-800 border border-gray-700 text-[11px] font-mono text-gray-300">0,0</span>'
+              : `<span class="px-2 py-0.5 rounded bg-emerald-500/10 border border-emerald-500/25 text-[11px] font-mono text-emerald-300">${Number(r.latitude).toFixed(4)}, ${Number(r.longitude).toFixed(4)}</span>`)
+          : '<span class="px-2 py-0.5 rounded bg-gray-800 border border-gray-700 text-[11px] text-gray-400">No GPS</span>';
+
+        const cardBorder = r.sos_flag
+          ? 'border-red-500/50 bg-red-950/15'
+          : 'border-[#1f2937] bg-[#111827] hover:border-gray-600';
+
+        return `
+          <div class="rounded-xl border p-4 flex flex-col gap-3 transition ${cardBorder}">
+            <div class="flex items-start justify-between gap-2">
+              <div class="min-w-0">
+                <div class="flex items-center gap-2">
+                  <span class="text-sm font-semibold text-white truncate">${esc(user)}</span>
+                  ${r.sos_flag ? '<span class="sos-pulse px-1.5 py-0.5 rounded bg-red-500/20 border border-red-500/40 text-red-400 text-[10px] font-bold">SOS</span>' : ''}
+                </div>
+                <p class="text-xs text-gray-400 truncate mt-0.5">${esc(r.device_model || 'Unknown Device')}</p>
+              </div>
+              <span class="text-[11px] font-mono text-gray-400 shrink-0">${fmtRelative(lastSeen)}</span>
+            </div>
+
+            <div class="pt-2.5 border-t border-[#1f2937] flex items-center justify-between gap-3">
+              ${batteryHtml(r.battery_level, r.is_charging)}
+              ${signalHtml(r.network_type, r.signal_strength)}
+            </div>
+
+            <div class="flex items-center justify-between gap-2 text-[11px]">
+              ${gpsBadge}
+              <span class="font-mono text-gray-500">${fmtDateTime(lastSeen)}</span>
+            </div>
+
+            <div class="pt-2.5 border-t border-[#1f2937] flex items-center gap-2">
+              <button type="button" onclick="openAskLocationConfirm(${idx})"
+                class="flex-1 px-3 py-2 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-medium transition">
+                Ask Location
+              </button>
+              <button type="button" onclick="checkMqttResultForIndex(${idx})"
+                class="px-3 py-2 rounded-lg bg-[#0b0f19] hover:bg-[#1f2937] border border-[#1f2937] hover:border-gray-600 text-gray-200 text-xs font-medium transition">
+                Check Result
+              </button>
+            </div>
+          </div>`;
+      }).join('');
+    }
+
+    function setMqttBadge(text, variant = 'idle') {
+      const badge = document.getElementById('mqtt-conn-badge');
+      const styles = {
+        idle: 'bg-gray-800 border-gray-700 text-gray-300',
+        working: 'bg-amber-500/15 border-amber-500/40 text-amber-300',
+        ok: 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300',
+        error: 'bg-red-500/15 border-red-500/40 text-red-300',
+      };
+      badge.className = `px-2 py-0.5 rounded-full border text-[11px] font-medium ${styles[variant] || styles.idle}`;
+      badge.textContent = text;
+    }
+
+    function renderTopicPayload(data, labelPrefix = 'Current topic state', fields = DEFAULT_MQTT_FIELDS) {
+      const box = document.getElementById('mqtt-topic-state');
+      if (!data || typeof data !== 'object') {
+        box.innerHTML = `<span class="text-gray-400">${esc(labelPrefix)}: <span class="font-mono text-gray-200">Empty / no retained JSON</span></span>`;
+        return;
+      }
+      const keys = Array.from(new Set([...fields, ...Object.keys(data)]));
+      box.innerHTML = `
+        <div class="text-[11px] text-gray-400 mb-2 font-medium">${esc(labelPrefix)}</div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
+          ${keys.map((k) => {
+            const val = data[k];
+            const empty = val === null || val === undefined || (typeof val === 'string' && !val.trim());
+            return `
+              <div class="bg-[#111827] border border-[#1f2937] rounded-md px-2.5 py-1.5">
+                <div class="text-[10px] text-gray-500 font-mono">${esc(k)}</div>
+                <div class="text-[11px] font-mono ${empty ? 'text-gray-600' : 'text-gray-200'} break-all mt-0.5">
+                  ${empty ? 'null' : esc(val)}
+                </div>
+              </div>`;
+          }).join('')}
+        </div>`;
+    }
+
+    // Confirmation Modal Helpers
+    function openAskLocationConfirm(idx) {
+      const r = uniqueUsersView[idx];
+      if (!r || !r.username) return;
+      const username = r.username.trim();
+      pendingConfirmAction = { type: 'ask', username };
+
+      document.getElementById('confirm-modal-title').textContent = 'Get Live Location?';
+      document.getElementById('confirm-modal-desc').textContent =
+        `Send a location request via MQTT for "${username}"? Credentials and broker details will be fetched from Django views and sent directly from this browser.`;
+      document.getElementById('confirm-modal-meta').textContent = `target_user: "${username}"`;
+      const okBtn = document.getElementById('confirm-modal-ok');
+      okBtn.textContent = 'Yes, Get Location';
+      okBtn.className = 'px-4 py-2 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-xs sm:text-sm font-medium text-white transition';
+
+      document.getElementById('confirm-modal-backdrop').classList.remove('hidden');
+      document.getElementById('confirm-modal').classList.remove('hidden');
+    }
+
+    function openClearConfirm() {
+      pendingConfirmAction = { type: 'clear' };
+      document.getElementById('confirm-modal-title').textContent = 'Clear MQTT Request?';
+      document.getElementById('confirm-modal-desc').textContent =
+        'Publish an empty (all-null) retained payload to clear the active telemetry request on the broker?';
+      document.getElementById('confirm-modal-meta').textContent =
+        `topic: "${(mqttConfigCache && mqttConfigCache.topic) || 'aura/get-telemetry'}"`;
+      const okBtn = document.getElementById('confirm-modal-ok');
+      okBtn.textContent = 'Yes, Clear Request';
+      okBtn.className = 'px-4 py-2 rounded-lg bg-red-600 hover:bg-red-500 text-xs sm:text-sm font-medium text-white transition';
+
+      document.getElementById('confirm-modal-backdrop').classList.remove('hidden');
+      document.getElementById('confirm-modal').classList.remove('hidden');
+    }
+
+    function closeConfirmModal() {
+      pendingConfirmAction = null;
+      document.getElementById('confirm-modal-backdrop').classList.add('hidden');
+      document.getElementById('confirm-modal').classList.add('hidden');
+    }
+
+    async function executeConfirmedAction() {
+      const action = pendingConfirmAction;
+      closeConfirmModal();
+      if (!action) return;
+      if (action.type === 'ask') {
+        await sendLocationRequest(action.username);
+      } else if (action.type === 'clear') {
+        await clearMqttRequest();
+      }
+    }
+
+    // Fetch MQTT credentials & broker settings from Django views
+    async function fetchMqttConfig() {
+      const cfg = await fetchJson(API_URLS.mqttConfig);
+      if (!cfg || !cfg.ws_url || !cfg.topic) {
+        throw new Error('Invalid MQTT config returned from backend');
+      }
+      mqttConfigCache = cfg;
+      document.getElementById('mqtt-topic-label').textContent = cfg.topic;
+      return cfg;
+    }
+
+    // Browser MQTT-over-WSS runner
+    function runMqttOperation(cfg, mode, entryPayload = null) {
+      return new Promise((resolve, reject) => {
+        if (typeof mqtt === 'undefined') {
+          reject(new Error('MQTT.js library failed to load. Check internet connection.'));
+          return;
+        }
+
+        let settled = false;
+        let readTimer = null;
+        let subWaitTimer = null;
+        let existingParsed = null;
+        const decoder = new TextDecoder();
+
+        const client = mqtt.connect(cfg.ws_url, {
+          clientId: `aura_web_${Math.random().toString(16).slice(2, 10)}`,
+          username: cfg.username,
+          password: cfg.password,
+          protocolVersion: 4, // MQTT 3.1.1
+          clean: true,
+          reconnectPeriod: 0,
+          connectTimeout: 10000,
+        });
+
+        const overallTimer = setTimeout(() => {
+          finish(reject, new Error('MQTT request timed out (check WSS port 8084 / network)'));
+        }, 15000);
+
+        function finish(fn, value) {
+          if (settled) return;
+          settled = true;
+          clearTimeout(overallTimer);
+          if (readTimer) clearTimeout(readTimer);
+          if (subWaitTimer) clearTimeout(subWaitTimer);
+          try { client.end(true); } catch (_) {}
+          fn(value);
+        }
+
+        client.on('error', (err) => {
+          finish(reject, err instanceof Error ? err : new Error(String(err)));
+        });
+
+        client.on('message', (_topic, message) => {
+          const raw = decoder.decode(message).trim();
+          if (!raw) {
+            existingParsed = null;
+          } else {
+            try {
+              existingParsed = JSON.parse(raw);
+            } catch (_) {
+              existingParsed = { raw_payload: raw };
+            }
+          }
+          if (mode === 'read') {
+            clearTimeout(readTimer);
+            readTimer = setTimeout(() => finish(resolve, { existing: existingParsed }), 150);
+          }
+        });
+
+        client.on('connect', () => {
+          const qos = typeof cfg.qos === 'number' ? cfg.qos : 1;
+          const retain = cfg.retain !== false;
+
+          if (mode === 'read') {
+            client.subscribe(cfg.topic, { qos }, (subErr) => {
+              if (subErr) {
+                finish(reject, subErr);
+                return;
+              }
+              readTimer = setTimeout(() => finish(resolve, { existing: existingParsed }), 2500);
+            });
+            return;
+          }
+
+          if (mode === 'publish') {
+            client.subscribe(cfg.topic, { qos }, () => {
+              subWaitTimer = setTimeout(() => {
+                client.publish(cfg.topic, JSON.stringify(entryPayload), { qos, retain }, (pubErr) => {
+                  if (pubErr) finish(reject, pubErr);
+                  else finish(resolve, { existing: existingParsed, published: entryPayload });
+                });
+              }, 700);
+            });
+            return;
+          }
+
+          if (mode === 'clear') {
+            const fields = Array.isArray(cfg.fields) && cfg.fields.length ? cfg.fields : DEFAULT_MQTT_FIELDS;
+            const cleared = {};
+            fields.forEach((f) => { cleared[f] = null; });
+            client.publish(cfg.topic, JSON.stringify(cleared), { qos, retain }, (pubErr) => {
+              if (pubErr) finish(reject, pubErr);
+              else finish(resolve, { cleared });
+            });
+          }
+        });
+      });
+    }
+
+    async function readMqttTopicState() {
+      setMqttBadge('Connecting...', 'working');
+      try {
+        const cfg = await fetchMqttConfig();
+        const res = await runMqttOperation(cfg, 'read');
+        setMqttBadge('Read OK', 'ok');
+        renderTopicPayload(res.existing, `Current retained payload on ${cfg.topic}`, cfg.fields || DEFAULT_MQTT_FIELDS);
+        showToast('Topic state refreshed');
+      } catch (err) {
+        setMqttBadge('Error', 'error');
+        document.getElementById('mqtt-topic-state').innerHTML =
+          `<span class="text-red-300">Failed to read topic: ${esc(err.message)}</span>`;
+        showToast(`MQTT error: ${err.message}`);
+      }
+    }
+
+    async function sendLocationRequest(username) {
+      stopMqttPolling(false);
+      setMqttBadge('Fetching config...', 'working');
+      try {
+        const cfg = await fetchMqttConfig();
+        const nowIso = new Date().toISOString();
+        const entry = {
+          target_user: username,
+          request_send: nowIso,
+          last_updated_at: nowIso,
+        };
+
+        setMqttBadge('Publishing...', 'working');
+        const res = await runMqttOperation(cfg, 'publish', entry);
+        setMqttBadge('Request Sent', 'ok');
+        renderTopicPayload(res.published, `Published retained request to ${cfg.topic}`, cfg.fields || DEFAULT_MQTT_FIELDS);
+        showToast(`Location request sent for ${username}`);
+
+        // Start polling DB for Remark containing "MqttRequest"
+        activeRequest.username = username;
+        activeRequest.sinceIso = nowIso;
+        activeRequest.attempts = 0;
+        activeRequest.record = null;
+        openResultPanel(username, `Request sent at ${fmtDateTime(nowIso, true)}. Checking for MqttRequest...`);
+        startMqttPolling();
+      } catch (err) {
+        setMqttBadge('Error', 'error');
+        showToast(`Failed to send request: ${err.message}`);
+        openResultPanel(username, `Failed to publish MQTT request: ${err.message}`);
+        setResultBadge('Publish Failed', 'error');
+      }
+    }
+
+    async function clearMqttRequest() {
+      stopMqttPolling(false);
+      setMqttBadge('Clearing...', 'working');
+      try {
+        const cfg = await fetchMqttConfig();
+        const res = await runMqttOperation(cfg, 'clear');
+        setMqttBadge('Cleared', 'idle');
+        renderTopicPayload(res.cleared, `Cleared retained payload on ${cfg.topic}`, cfg.fields || DEFAULT_MQTT_FIELDS);
+        showToast('MQTT request cleared');
+
+        if (!document.getElementById('mqtt-result-panel').classList.contains('hidden')) {
+          setResultBadge('Cleared', 'idle');
+          document.getElementById('mqtt-poll-meta').textContent =
+            `Cleared ${cfg.topic} at ${fmtDateTime(new Date().toISOString(), true)}.`;
+        }
+      } catch (err) {
+        setMqttBadge('Error', 'error');
+        showToast(`Failed to clear request: ${err.message}`);
+      }
+    }
+
+    // MqttRequest DB Checking & Polling
+    function openResultPanel(username, metaText) {
+      document.getElementById('mqtt-result-panel').classList.remove('hidden');
+      document.getElementById('mqtt-result-title').textContent = `MqttRequest for ${username}`;
+      document.getElementById('mqtt-poll-meta').textContent = metaText;
+      document.getElementById('mqtt-result-body').innerHTML = '';
+      setResultBadge('Checking...', 'working');
+    }
+
+    function setResultBadge(text, variant = 'idle') {
+      const badge = document.getElementById('mqtt-result-badge');
+      const styles = {
+        idle: 'bg-gray-800 border-gray-700 text-gray-300',
+        working: 'bg-amber-500/15 border-amber-500/40 text-amber-300',
+        ok: 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300',
+        warn: 'bg-amber-500/15 border-amber-500/40 text-amber-200',
+        error: 'bg-red-500/15 border-red-500/40 text-red-300',
+      };
+      badge.className = `px-2.5 py-0.5 rounded-full border text-[11px] font-semibold ${styles[variant] || styles.idle}`;
+      badge.textContent = text;
+    }
+
+    function stopMqttPolling(updateMeta = true) {
+      if (activeRequest.pollTimer) {
+        clearInterval(activeRequest.pollTimer);
+        activeRequest.pollTimer = null;
+      }
+      document.getElementById('mqtt-stop-poll-btn').classList.add('hidden');
+      if (updateMeta && activeRequest.username) {
+        setResultBadge('Polling Stopped', 'idle');
+      }
+    }
+
+    function startMqttPolling() {
+      stopMqttPolling(false);
+      document.getElementById('mqtt-stop-poll-btn').classList.remove('hidden');
+      checkMqttResultNow();
+      activeRequest.pollTimer = setInterval(async () => {
+        activeRequest.attempts += 1;
+        if (activeRequest.attempts > activeRequest.maxAttempts) {
+          stopMqttPolling(false);
+          setResultBadge('Timed Out', 'warn');
+          document.getElementById('mqtt-poll-meta').textContent =
+            `Stopped auto-checking after ${activeRequest.maxAttempts} polls. Click Check Now anytime.`;
+          return;
+        }
+        await checkMqttResultNow(true);
+      }, 4000);
+    }
+
+    async function checkMqttResultForIndex(idx) {
+      const r = uniqueUsersView[idx];
+      if (!r || !r.username) return;
+      stopMqttPolling(false);
+      const username = r.username.trim();
+      activeRequest.username = username;
+      activeRequest.sinceIso = '';
+      activeRequest.attempts = 0;
+      activeRequest.record = null;
+      openResultPanel(username, `Checking latest MqttRequest record for ${username}...`);
+      await checkMqttResultNow(false);
+    }
+
+    async function checkMqttResultNow(isPolling = false) {
+      const username = activeRequest.username;
+      if (!username) return;
+
+      const params = new URLSearchParams({ username });
+      if (activeRequest.sinceIso) params.set('since', activeRequest.sinceIso);
+
+      try {
+        const res = await fetchJson(`${API_URLS.mqttResult}?${params}`);
+        activeRequest.record = res.record || null;
+        renderMqttResultBody(res, isPolling);
+
+        if (activeRequest.sinceIso && res.found && res.is_fresh) {
+          stopMqttPolling(false);
+          setResultBadge('Fresh MqttRequest Received', 'ok');
+          document.getElementById('mqtt-poll-meta').textContent =
+            `Matched MqttRequest record received at ${fmtDateTime(res.record.logged_at, true)}.`;
+          showToast(`MqttRequest received for ${username}`);
+        }
+      } catch (err) {
+        if (!isPolling) {
+          setResultBadge('Check Error', 'error');
+          document.getElementById('mqtt-poll-meta').textContent = `Error checking MqttRequest (${err.message}).`;
+        }
+      }
+    }
+
+    function renderMqttResultBody(res, isPolling) {
+      const body = document.getElementById('mqtt-result-body');
+      const meta = document.getElementById('mqtt-poll-meta');
+
+      if (!res.found || !res.record) {
+        if (activeRequest.sinceIso && isPolling) {
+          setResultBadge('Waiting for MqttRequest', 'working');
+          meta.textContent = `Checking every 4s (${activeRequest.attempts}/${activeRequest.maxAttempts}) — sent ${fmtDateTime(activeRequest.sinceIso, true)}...`;
+        } else if (!activeRequest.sinceIso) {
+          setResultBadge('No MqttRequest Found', 'idle');
+          meta.textContent = `No record with Remark containing "MqttRequest" found for ${res.username}.`;
+        }
+        body.innerHTML = `
+          <div class="rounded-lg bg-[#0b0f19] border border-[#1f2937] px-4 py-3 text-xs text-gray-400">
+            No matching <span class="font-mono text-gray-200">MqttRequest</span> record yet for <span class="text-white font-medium">${esc(res.username)}</span>.
+          </div>`;
+        return;
+      }
+
+      const r = res.record;
+      const gps = hasGps(r);
+      const isFreshCheck = Boolean(activeRequest.sinceIso);
+
+      if (!isFreshCheck) {
+        setResultBadge('MqttRequest Found', 'ok');
+        meta.textContent = `Latest MqttRequest logged ${fmtDateTime(r.logged_at, true)} (${fmtRelative(r.logged_at)}).`;
+      } else if (!res.is_fresh) {
+        setResultBadge('Previous MqttRequest (Waiting for New)', 'warn');
+        meta.textContent = `Still polling (${activeRequest.attempts}/${activeRequest.maxAttempts}) — showing previous MqttRequest from ${fmtDateTime(r.logged_at, true)}.`;
+      }
+
+      const cardBorder = res.is_fresh || !isFreshCheck
+        ? 'border-emerald-500/40 bg-emerald-950/15'
+        : 'border-amber-500/40 bg-amber-950/15';
+
+      body.innerHTML = `
+        <div class="rounded-xl border ${cardBorder} p-4 space-y-3">
+          <div class="flex flex-wrap items-start justify-between gap-2">
+            <div>
+              <div class="flex items-center gap-2">
+                <span class="text-sm font-semibold text-white">${esc(r.username || 'Unknown')}</span>
+                ${r.sos_flag ? '<span class="sos-pulse px-1.5 py-0.5 rounded bg-red-500/20 border border-red-500/40 text-red-400 text-[10px] font-bold">SOS</span>' : ''}
+                <span class="px-2 py-0.5 rounded bg-cyan-500/15 border border-cyan-500/30 text-cyan-300 text-[10px] font-mono">
+                  ${esc(r.Remarks || 'MqttRequest')}
+                </span>
+              </div>
+              <p class="text-xs text-gray-400 mt-0.5">${esc(r.device_model || 'Unknown Device')}</p>
+            </div>
+            <span class="text-xs font-mono text-gray-300">${fmtDateTime(r.logged_at, true)}</span>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2.5 border-t border-[#1f2937]/80">
+            <div>${batteryHtml(r.battery_level, r.is_charging)}</div>
+            <div>${signalHtml(r.network_type, r.signal_strength)}</div>
+            <div class="flex items-center sm:justify-end">${locationHtml(r)}</div>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2 pt-2 border-t border-[#1f2937]/80">
+            <button type="button" onclick="openMqttRecordDetail()"
+              class="px-3 py-1.5 rounded-lg bg-[#0b0f19] hover:bg-[#1f2937] border border-[#1f2937] text-xs font-medium text-gray-200 transition">
+              View Full Details
+            </button>
+            ${gps ? `<a href="${mapsUrl(r.latitude, r.longitude)}" target="_blank" rel="noopener noreferrer"
+              class="px-3 py-1.5 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-medium transition">
+              Open in Google Maps
+            </a>` : ''}
+          </div>
+        </div>`;
+    }
+
+    function openMqttRecordDetail() {
+      if (activeRequest.record) showRecordInDrawer(activeRequest.record);
+    }
+
     // ==================== DETAIL DRAWER (ALL 18 FIELDS) ====================
     function openRowDetail(source, idx) {
       const list = source === 'latest'
@@ -1177,7 +1939,10 @@
           : getHistoryPageRows();
       const r = list[idx];
       if (!r) return;
+      showRecordInDrawer(r);
+    }
 
+    function showRecordInDrawer(r) {
       document.getElementById('drawer-user').textContent = r.username || 'Unknown';
       document.getElementById('drawer-id').textContent = r.id !== undefined && r.id !== null ? `#${r.id}` : '';
       document.getElementById('drawer-device').textContent = r.device_model || 'Unknown Device';
@@ -1241,7 +2006,13 @@
         currentPage = 1;
         renderHistory();
       });
-      document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeDrawer(); });
+      document.getElementById('request-search').addEventListener('input', renderUniqueUsers);
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+          closeConfirmModal();
+          closeDrawer();
+        }
+      });
       window.addEventListener('resize', () => { if (map && activeTab === 'tracker') map.invalidateSize(); });
 
       // Default History dates to Last 7 Days

@@ -1229,7 +1229,7 @@
        data-lang              : Meta.lang / speech recognition language (e.g. "en-US")
        data-output-mode       : Default Meta.output_type ("text" | "text-audio" | "audio")
        data-output-both-token : Payload token for Text-Audio (default "text-audio")
-       data-user              : User identifier sent to Django View ("Sanjay")
+       data-user              : Logged-in username injected by Django ({{ cnext }}, default "cnext")
        data-startup-check     : Run automatic health_check on refresh ("true" | "false")
        data-startup-phrase    : Ping command sent on refresh (default "Abraka" -> expects "Dabra")
      ========================================================================= -->
@@ -1245,7 +1245,7 @@
   data-lang="en-US"
   data-output-mode="text"
   data-output-both-token="text-audio"
-  data-user="Sanjay"
+  data-user="{{ cnext|default:'cnext' }}"
   data-startup-check="true"
   data-startup-phrase="Abraka"
 >
@@ -1393,6 +1393,14 @@
       // --------------------------------------------------------------------------
       // READ HTML-DEFINED CONFIGURATION FROM <body data-*>
       // --------------------------------------------------------------------------
+      function resolveUserName(raw) {
+        const trimmed = String(raw || '').trim();
+        if (!trimmed || (trimmed.includes('{{') && trimmed.includes('}}'))) {
+          return 'cnext';
+        }
+        return trimmed;
+      }
+
       const bodyDataset = document.body.dataset || {};
       const HTML_CONFIG = {
         theme: (bodyDataset.theme || 'neon_orange').trim().toLowerCase(),
@@ -1406,7 +1414,7 @@
         lang: (bodyDataset.lang || 'en-US').trim(),
         outputMode: (bodyDataset.outputMode || 'text').trim().toLowerCase(),
         outputBothToken: (bodyDataset.outputBothToken || 'text-audio').trim().toLowerCase(),
-        user: (bodyDataset.user || 'Sanjay').trim(),
+        user: resolveUserName(bodyDataset.user),
         startupCheck: String(bodyDataset.startupCheck || 'true').trim().toLowerCase() !== 'false',
         startupPhrase: (bodyDataset.startupPhrase || 'Abraka').trim()
       };
@@ -5142,6 +5150,10 @@
         }
       }
 
+      function setUser(userName) {
+        HTML_CONFIG.user = resolveUserName(userName);
+      }
+
       function setIdleTimeout(seconds) {
         if (typeof seconds === 'number' && Number.isFinite(seconds) && seconds >= 5) {
           HTML_CONFIG.idleTimeoutSec = seconds;
@@ -5178,6 +5190,7 @@
           mode: displayMode,
           voiceMode: voiceState.mode,
           outputMode: HTML_CONFIG.outputMode,
+          user: HTML_CONFIG.user,
           source: HTML_CONFIG.source,
           startupStatus: startupState.status,
           instanceName: startupState.instanceName,
@@ -5453,6 +5466,7 @@
         setApiUrl,
         setDecryptUrl,
         setSource,
+        setUser,
         setIdleTimeout,
         setWingData,
         sendPrompt,

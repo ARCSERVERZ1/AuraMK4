@@ -11,7 +11,7 @@ PORT = 8883
 USERNAME = "AuraMQTT"
 PASSWORD = "IamIronman"
 
-COMMAND_TOPIC = "aura/comm1/query"
+COMMAND_TOPIC = "aura/get-telemetry"
 RESPONSE_TOPIC = "aura/comm1/response"
 
 

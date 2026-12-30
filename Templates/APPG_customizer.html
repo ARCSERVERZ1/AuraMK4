@@ -25,7 +25,7 @@
       border: none;
       outline: none;
       resize: none;
-      padding: 24px 24px 88px 24px;
+      padding: 64px 24px 88px 24px;
       font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
       font-size: 14px;
       line-height: 1.5;
@@ -46,6 +46,46 @@
       gap: 10px;
       z-index: 2147483647;
     }
+    .preview-save-bar {
+      position: fixed;
+      bottom: 24px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      max-width: calc(100vw - 24px);
+      padding: 8px 10px 8px 16px;
+      background: rgba(22, 27, 34, 0.92);
+      border: 1px solid #30363d;
+      border-radius: 999px;
+      backdrop-filter: blur(8px);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+      z-index: 2147483647;
+    }
+    .preview-save-label {
+      color: #e6edf3;
+      font-size: 13px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+    .name-input {
+      background: #0d1117;
+      color: #e6edf3;
+      border: 1px solid #30363d;
+      border-radius: 999px;
+      padding: 7px 12px;
+      font-size: 13px;
+      width: 170px;
+      outline: none;
+      transition: border-color 0.15s ease;
+    }
+    .name-input::placeholder {
+      color: #8b949e;
+    }
+    .name-input:focus {
+      border-color: #58a6ff;
+    }
     .btn {
       border: none;
       padding: 11px 24px;
@@ -56,23 +96,170 @@
       box-shadow: 0 4px 16px rgba(0, 0, 0, 0.45);
       transition: background 0.15s ease, transform 0.15s ease, opacity 0.2s ease;
     }
-    .btn:hover {
+    .btn:hover:not(:disabled) {
       transform: translateY(-1px);
+    }
+    .btn:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
     }
     .btn-preview {
       background: #21262d;
       color: #e6edf3;
       border: 1px solid #30363d;
     }
-    .btn-preview:hover {
+    .btn-preview:hover:not(:disabled) {
       background: #30363d;
+    }
+    .btn-save {
+      background: #1f6feb;
+      color: #ffffff;
+      padding: 7px 16px;
+      font-size: 13px;
+      box-shadow: none;
+    }
+    .btn-save:hover:not(:disabled) {
+      background: #388bfd;
+    }
+    .btn-dismiss {
+      background: transparent;
+      color: #8b949e;
+      border: none;
+      font-size: 18px;
+      line-height: 1;
+      padding: 4px 7px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: background 0.15s ease, color 0.15s ease;
+    }
+    .btn-dismiss:hover {
+      background: #21262d;
+      color: #e6edf3;
     }
     .btn-latch {
       background: #238636;
       color: #ffffff;
     }
-    .btn-latch:hover {
+    .btn-latch:hover:not(:disabled) {
       background: #2ea043;
+    }
+    .saved-toggle {
+      position: fixed;
+      top: 16px;
+      right: 16px;
+      z-index: 2147483647;
+      background: rgba(22, 27, 34, 0.9);
+      color: #e6edf3;
+      border: 1px solid #30363d;
+      padding: 8px 16px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      backdrop-filter: blur(8px);
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4);
+      transition: background 0.15s ease, border-color 0.15s ease;
+    }
+    .saved-toggle:hover {
+      background: #21262d;
+      border-color: #484f58;
+    }
+    .saved-drawer {
+      position: fixed;
+      top: 58px;
+      right: 16px;
+      width: 340px;
+      max-width: calc(100vw - 32px);
+      max-height: calc(100vh - 150px);
+      overflow-y: auto;
+      z-index: 2147483647;
+      background: rgba(22, 27, 34, 0.95);
+      border: 1px solid #30363d;
+      border-radius: 14px;
+      padding: 12px;
+      backdrop-filter: blur(10px);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .drawer-header {
+      font-size: 12px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: #8b949e;
+      padding: 2px 4px 6px 4px;
+      border-bottom: 1px solid #21262d;
+    }
+    .empty-state {
+      color: #8b949e;
+      font-size: 13px;
+      text-align: center;
+      padding: 20px 8px;
+    }
+    .latch-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 12px;
+      background: #0d1117;
+      border: 1px solid #21262d;
+      border-radius: 10px;
+    }
+    .latch-meta {
+      min-width: 0;
+      flex: 1;
+    }
+    .latch-name {
+      color: #e6edf3;
+      font-size: 13px;
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .latch-date {
+      color: #8b949e;
+      font-size: 11px;
+      margin-top: 2px;
+    }
+    .latch-actions {
+      display: flex;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+    .mini-btn {
+      border: none;
+      border-radius: 999px;
+      padding: 6px 12px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+    }
+    .mini-btn:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+    .mini-latch {
+      background: #238636;
+      color: #ffffff;
+    }
+    .mini-latch:hover:not(:disabled) {
+      background: #2ea043;
+    }
+    .mini-delete {
+      background: transparent;
+      color: #8b949e;
+      border: 1px solid #30363d;
+    }
+    .mini-delete:hover:not(:disabled),
+    .mini-delete.confirming {
+      background: #da3633;
+      border-color: #f85149;
+      color: #ffffff;
     }
     .corner-pill {
       position: fixed;
@@ -97,14 +284,62 @@
       border-color: #f85149;
       color: #ffffff;
     }
+    .toast {
+      position: fixed;
+      top: 16px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 2147483647;
+      background: rgba(33, 38, 45, 0.95);
+      color: #e6edf3;
+      border: 1px solid #30363d;
+      padding: 8px 16px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 500;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.2s ease;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
+    }
+    .toast.error {
+      background: rgba(218, 54, 51, 0.95);
+      border-color: #f85149;
+      color: #ffffff;
+    }
+    .toast.show {
+      opacity: 1;
+    }
     .hidden {
       display: none !important;
+    }
+    @media (max-width: 640px) {
+      .preview-save-bar {
+        bottom: 58px;
+        flex-wrap: wrap;
+        justify-content: center;
+        border-radius: 16px;
+        padding: 10px 12px;
+      }
     }
   </style>
 </head>
 <body>
   {% csrf_token %}
   {{ html_content|json_script:"latched-data" }}
+  {{ saved_latches|json_script:"saved-latches-data" }}
+
+  <div id="toast" class="toast"></div>
+
+  <!-- Saved Latches Button & Drawer (Editor view only) -->
+  <button id="savedToggleBtn" class="saved-toggle {% if is_latched %}hidden{% endif %}" onclick="toggleSavedDrawer(event)">
+    Saved (0)
+  </button>
+
+  <div id="savedDrawer" class="saved-drawer hidden" onclick="event.stopPropagation()">
+    <div class="drawer-header">Saved Latches</div>
+    <div id="savedList"></div>
+  </div>
 
   <!-- Editor View -->
   <textarea id="editor" spellcheck="false" autofocus class="{% if is_latched %}hidden{% endif %}"></textarea>
@@ -116,6 +351,14 @@
 
   <!-- Live / Preview Frame -->
   <iframe id="liveFrame" class="{% if not is_latched %}hidden{% endif %}"></iframe>
+
+  <!-- Save Prompt (Preview view only) -->
+  <div id="previewSaveBar" class="preview-save-bar hidden">
+    <span class="preview-save-label">Save this latch?</span>
+    <input id="latchName" class="name-input" type="text" maxlength="120" placeholder="Name (optional)">
+    <button id="saveBtn" class="btn btn-save" onclick="saveLatch()">Save</button>
+    <button class="btn-dismiss" onclick="dismissSavePrompt()" title="Dismiss" aria-label="Dismiss">&times;</button>
+  </div>
 
   <button id="unlatchBtn" class="corner-pill {% if not is_latched %}hidden{% endif %}" onclick="unlatchLive()">
     Unlatch
@@ -129,97 +372,326 @@
     const csrfToken = document.querySelector("[name=csrfmiddlewaretoken]").value;
     const editor = document.getElementById("editor");
     const editorBar = document.getElementById("editorBar");
+    const previewSaveBar = document.getElementById("previewSaveBar");
+    const latchNameInput = document.getElementById("latchName");
+    const savedToggleBtn = document.getElementById("savedToggleBtn");
+    const savedDrawer = document.getElementById("savedDrawer");
+    const savedList = document.getElementById("savedList");
     const liveFrame = document.getElementById("liveFrame");
     const unlatchBtn = document.getElementById("unlatchBtn");
     const exitPreviewBtn = document.getElementById("exitPreviewBtn");
+    const toast = document.getElementById("toast");
+
     const initialHtml = JSON.parse(document.getElementById("latched-data").textContent);
+    let savedLatches = JSON.parse(document.getElementById("saved-latches-data").textContent);
+    let previewHtml = "";
+    let toastTimer = null;
 
     if (initialHtml) {
       liveFrame.srcdoc = initialHtml;
     }
 
-    function previewLocal() {
-      const code = editor.value;
-      if (!code.trim()) return;
-      liveFrame.srcdoc = code;
-      editor.classList.add("hidden");
-      editorBar.classList.add("hidden");
-      liveFrame.classList.remove("hidden");
-      exitPreviewBtn.classList.remove("hidden");
+    function showToast(message, isError = false) {
+      clearTimeout(toastTimer);
+      toast.textContent = message;
+      toast.classList.toggle("error", isError);
+      toast.classList.add("show");
+      toastTimer = setTimeout(() => {
+        toast.classList.remove("show");
+      }, 2200);
     }
 
-    function exitPreview() {
+    async function postAction(payload) {
+      const res = await fetch(window.location.pathname, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "X-CSRFToken": csrfToken
+        },
+        body: JSON.stringify(payload)
+      });
+      return res.json();
+    }
+
+    function showLive(html) {
+      previewHtml = "";
+      liveFrame.srcdoc = html;
+      editor.classList.add("hidden");
+      editorBar.classList.add("hidden");
+      previewSaveBar.classList.add("hidden");
+      savedToggleBtn.classList.add("hidden");
+      savedDrawer.classList.add("hidden");
+      exitPreviewBtn.classList.add("hidden");
+      liveFrame.classList.remove("hidden");
+      unlatchBtn.classList.remove("hidden");
+    }
+
+    function showEditor(clearEditor = false) {
       liveFrame.srcdoc = "";
+      if (clearEditor) {
+        editor.value = "";
+        latchNameInput.value = "";
+      }
       liveFrame.classList.add("hidden");
+      previewSaveBar.classList.add("hidden");
+      unlatchBtn.classList.add("hidden");
       exitPreviewBtn.classList.add("hidden");
       editor.classList.remove("hidden");
       editorBar.classList.remove("hidden");
+      savedToggleBtn.classList.remove("hidden");
       editor.focus();
+    }
+
+    function toggleSavedDrawer(event) {
+      event.stopPropagation();
+      savedDrawer.classList.toggle("hidden");
+    }
+
+    function renderSaved() {
+      savedToggleBtn.textContent = `Saved (${savedLatches.length})`;
+      savedList.replaceChildren();
+
+      if (savedLatches.length === 0) {
+        const empty = document.createElement("div");
+        empty.className = "empty-state";
+        empty.textContent = "No saved latches yet.";
+        savedList.appendChild(empty);
+        return;
+      }
+
+      for (const item of savedLatches) {
+        const row = document.createElement("div");
+        row.className = "latch-item";
+
+        const meta = document.createElement("div");
+        meta.className = "latch-meta";
+
+        const nameEl = document.createElement("div");
+        nameEl.className = "latch-name";
+        nameEl.textContent = item.name;
+        nameEl.title = item.name;
+
+        const dateEl = document.createElement("div");
+        dateEl.className = "latch-date";
+        dateEl.textContent = item.created_at;
+
+        meta.append(nameEl, dateEl);
+
+        const actions = document.createElement("div");
+        actions.className = "latch-actions";
+
+        const latchBtn = document.createElement("button");
+        latchBtn.className = "mini-btn mini-latch";
+        latchBtn.textContent = "Latch";
+
+        const delBtn = document.createElement("button");
+        delBtn.className = "mini-btn mini-delete";
+        delBtn.textContent = "Delete";
+
+        latchBtn.onclick = () => latchSaved(item.id, latchBtn, delBtn);
+        delBtn.onclick = () => handleDeleteClick(item.id, latchBtn, delBtn);
+
+        actions.append(latchBtn, delBtn);
+        row.append(meta, actions);
+        savedList.appendChild(row);
+      }
+    }
+
+    function previewLocal() {
+      const code = editor.value;
+      if (!code.trim()) {
+        showToast("Editor is empty", true);
+        return;
+      }
+      previewHtml = code;
+      latchNameInput.value = "";
+      liveFrame.srcdoc = code;
+      editor.classList.add("hidden");
+      editorBar.classList.add("hidden");
+      savedToggleBtn.classList.add("hidden");
+      savedDrawer.classList.add("hidden");
+      unlatchBtn.classList.add("hidden");
+      liveFrame.classList.remove("hidden");
+      previewSaveBar.classList.remove("hidden");
+      exitPreviewBtn.classList.remove("hidden");
+    }
+
+    function dismissSavePrompt() {
+      previewSaveBar.classList.add("hidden");
+    }
+
+    function exitPreview() {
+      previewHtml = "";
+      showEditor(false);
+    }
+
+    async function saveLatch() {
+      if (!previewHtml.trim()) {
+        showToast("Nothing to save", true);
+        return;
+      }
+
+      const btn = document.getElementById("saveBtn");
+      btn.textContent = "Saving...";
+      btn.disabled = true;
+
+      try {
+        const data = await postAction({
+          action: "save",
+          name: latchNameInput.value.trim(),
+          html: previewHtml
+        });
+        if (data.ok) {
+          savedLatches.unshift(data.latch);
+          renderSaved();
+          latchNameInput.value = "";
+          previewSaveBar.classList.add("hidden");
+          showToast("Saved");
+        } else {
+          showToast(data.error || "Save failed", true);
+        }
+      } catch {
+        showToast("Network error", true);
+      } finally {
+        btn.textContent = "Save";
+        btn.disabled = false;
+      }
     }
 
     async function latchLive() {
       const code = editor.value;
-      if (!code.trim()) return;
+      if (!code.trim()) {
+        showToast("Editor is empty", true);
+        return;
+      }
 
       const btn = document.getElementById("latchBtn");
       btn.textContent = "Latching...";
       btn.disabled = true;
 
       try {
-        const res = await fetch(window.location.pathname, {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            "X-CSRFToken": csrfToken
-          },
-          body: JSON.stringify({ action: "latch", html: code })
-        });
-        const data = await res.json();
+        const data = await postAction({ action: "latch", html: code });
         if (data.ok) {
-          liveFrame.srcdoc = code;
-          editor.classList.add("hidden");
-          editorBar.classList.add("hidden");
-          exitPreviewBtn.classList.add("hidden");
-          liveFrame.classList.remove("hidden");
-          unlatchBtn.classList.remove("hidden");
+          showLive(code);
+        } else {
+          showToast(data.error || "Latch failed", true);
         }
+      } catch {
+        showToast("Network error", true);
       } finally {
         btn.textContent = "Latch";
         btn.disabled = false;
       }
     }
 
-    async function unlatchLive() {
-      unlatchBtn.textContent = "Unlatching...";
+    async function latchSaved(id, latchBtn, delBtn) {
+      latchBtn.textContent = "...";
+      latchBtn.disabled = true;
+      delBtn.disabled = true;
+
       try {
-        const res = await fetch(window.location.pathname, {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            "X-CSRFToken": csrfToken
-          },
-          body: JSON.stringify({ action: "unlatch" })
-        });
-        const data = await res.json();
+        const data = await postAction({ action: "latch_saved", id });
         if (data.ok) {
-          liveFrame.srcdoc = "";
-          editor.value = "";
-          liveFrame.classList.add("hidden");
-          unlatchBtn.classList.add("hidden");
-          editor.classList.remove("hidden");
-          editorBar.classList.remove("hidden");
-          editor.focus();
+          showLive(data.html);
+        } else {
+          showToast(data.error || "Could not latch", true);
         }
+      } catch {
+        showToast("Network error", true);
       } finally {
-        unlatchBtn.textContent = "Unlatch";
+        latchBtn.textContent = "Latch";
+        latchBtn.disabled = false;
+        delBtn.disabled = false;
       }
     }
 
-    editor.addEventListener("keydown", function (e) {
+    async function handleDeleteClick(id, latchBtn, delBtn) {
+      if (delBtn.dataset.confirming !== "1") {
+        delBtn.dataset.confirming = "1";
+        delBtn.textContent = "Confirm?";
+        delBtn.classList.add("confirming");
+        delBtn._resetTimer = setTimeout(() => {
+          delBtn.dataset.confirming = "0";
+          delBtn.textContent = "Delete";
+          delBtn.classList.remove("confirming");
+        }, 3000);
+        return;
+      }
+
+      clearTimeout(delBtn._resetTimer);
+      delBtn.textContent = "...";
+      delBtn.disabled = true;
+      latchBtn.disabled = true;
+
+      try {
+        const data = await postAction({ action: "delete", id });
+        if (data.ok) {
+          savedLatches = savedLatches.filter(item => item.id !== id);
+          renderSaved();
+          showToast("Deleted");
+        } else {
+          showToast(data.error || "Delete failed", true);
+          delBtn.dataset.confirming = "0";
+          delBtn.textContent = "Delete";
+          delBtn.classList.remove("confirming");
+          delBtn.disabled = false;
+          latchBtn.disabled = false;
+        }
+      } catch {
+        showToast("Network error", true);
+        delBtn.dataset.confirming = "0";
+        delBtn.textContent = "Delete";
+        delBtn.classList.remove("confirming");
+        delBtn.disabled = false;
+        latchBtn.disabled = false;
+      }
+    }
+
+    async function unlatchLive() {
+      unlatchBtn.textContent = "Unlatching...";
+      unlatchBtn.disabled = true;
+      try {
+        const data = await postAction({ action: "unlatch" });
+        if (data.ok) {
+          showEditor(true);
+        } else {
+          showToast(data.error || "Unlatch failed", true);
+        }
+      } catch {
+        showToast("Network error", true);
+      } finally {
+        unlatchBtn.textContent = "Unlatch";
+        unlatchBtn.disabled = false;
+      }
+    }
+
+    document.addEventListener("click", (e) => {
+      if (!savedDrawer.classList.contains("hidden") &&
+          !savedDrawer.contains(e.target) &&
+          !savedToggleBtn.contains(e.target)) {
+        savedDrawer.classList.add("hidden");
+      }
+    });
+
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") {
+        savedDrawer.classList.add("hidden");
+      }
+    });
+
+    latchNameInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        saveLatch();
+      }
+    });
+
+    editor.addEventListener("keydown", (e) => {
       if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
         latchLive();
       }
     });
+
+    renderSaved();
   </script>
 </body>
 </html>
