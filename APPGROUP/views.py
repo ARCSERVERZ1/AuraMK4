@@ -22,37 +22,35 @@ def userlist_and_current_user(request):
         'usernames': usernames,
         'user': user.username,
     }
-
+from collections import defaultdict
+from django.shortcuts import render
 
 def home_auto_dashboard(request):
-
     user_from_func = userlist_and_current_user(request)
-
     user = user_from_func['user']
 
-    default_house = (
+    default_house_raw = (
         UserHouseMapping.objects
         .filter(user=user, is_active=True)
         .values_list('house', flat=True)
         .first()
     )
-    print(default_house)
+    # Normalize to string safely (handles None, whitespace, or case mismatch)
+    default_house = str(default_house_raw).strip() if default_house_raw else ""
+
     queryset = (
         HomeAutomation.objects
         .filter(is_active=True)
-        .order_by(
-            "House",
-            "room",
-            "device_name",
-            "display_order"
-        )
+        .order_by("House", "room", "device_name", "display_order")
     )
 
     nested_data = defaultdict(lambda: defaultdict(list))
 
     for record in queryset:
+        house_clean = str(record.House).strip()
+        room_clean = str(record.room).strip()
 
-        nested_data[record.House][record.room].append({
+        nested_data[house_clean][room_clean].append({
             "uid": str(record.uid),
             "House": record.House,
             "room": record.room,
@@ -64,34 +62,100 @@ def home_auto_dashboard(request):
         })
 
     houses = []
+    default_house_index = 0  # Fallback to first house
 
-    for house_name, rooms in nested_data.items():
+    for idx, (house_name, rooms) in enumerate(nested_data.items()):
+        if default_house and house_name.lower() == default_house.lower():
+            default_house_index = idx
 
-        room_list = []
-
-        for room_name, devices in rooms.items():
-
-            room_list.append({
-                "name": room_name,
-                "devices": devices
-            })
-
+        room_list = [
+            {"name": room_name, "devices": devices}
+            for room_name, devices in rooms.items()
+        ]
         houses.append({
             "house": house_name,
             "rooms": room_list
         })
 
     context = {
-        "houses": houses ,
-
+        "houses": houses,
         "defaultHouse": default_house,
+        "defaultHouseIndex": default_house_index,
     }
 
-    return render(
-        request,
-        "APPG_home_auto_dashboard.html",
-        context
-    )
+    return render(request, "APPG_home_auto_dashboard.html", context)
+
+#
+# def home_auto_dashboard(request):
+#
+#     user_from_func = userlist_and_current_user(request)
+#
+#     user = user_from_func['user']
+#
+#     default_house = (
+#         UserHouseMapping.objects
+#         .filter(user=user, is_active=True)
+#         .values_list('house', flat=True)
+#         .first()
+#     )
+#     print(default_house)
+#     queryset = (
+#         HomeAutomation.objects
+#         .filter(is_active=True)
+#         .order_by(
+#             "House",
+#             "room",
+#             "device_name",
+#             "display_order"
+#         )
+#     )
+#
+#     nested_data = defaultdict(lambda: defaultdict(list))
+#
+#     for record in queryset:
+#
+#         nested_data[record.House][record.room].append({
+#             "uid": str(record.uid),
+#             "House": record.House,
+#             "room": record.room,
+#             "device_name": record.device_name,
+#             "action": record.action,
+#             "api_url": record.api_url,
+#             "display_order": record.display_order,
+#             "is_active": record.is_active,
+#         })
+#
+#     houses = []
+#
+#     for house_name, rooms in nested_data.items():
+#
+#         room_list = []
+#
+#         for room_name, devices in rooms.items():
+#
+#             room_list.append({
+#                 "name": room_name,
+#                 "devices": devices
+#             })
+#
+#         houses.append({
+#             "house": house_name,
+#             "rooms": room_list
+#         })
+#
+#     context = {
+#         "houses": houses ,
+#
+#         "defaultHouse": default_house,
+#     }
+#
+#     print(context)
+#
+#     return render(
+#         request,
+#         "APPG_home_auto_dashboard.html",
+#         context
+#     )
 
 
 

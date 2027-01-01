@@ -5,17 +5,360 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-
     <title>Aura | Home Automation</title>
+
+    <!-- Google Font: Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 
     <!-- Bootstrap -->
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
-
     <!-- Bootstrap Icons -->
     <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
-
     <!-- Custom CSS -->
     <link rel="stylesheet" href="{% static 'css/HomeAuto.css' %}">
+
+    <style>
+        :root {
+            --aura-bg: #0b0f19;
+            --aura-surface: rgba(19, 27, 46, 0.72);
+            --aura-surface-hover: rgba(30, 41, 68, 0.85);
+            --aura-border: rgba(255, 255, 255, 0.08);
+            --aura-border-glow: rgba(99, 102, 241, 0.45);
+            --aura-accent: #6366f1;
+            --aura-accent-2: #06b6d4;
+            --aura-text: #f1f5f9;
+            --aura-muted: #94a3b8;
+        }
+
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            background:
+                radial-gradient(circle at 10% 10%, rgba(99, 102, 241, 0.16), transparent 35%),
+                radial-gradient(circle at 90% 20%, rgba(6, 182, 212, 0.12), transparent 35%),
+                radial-gradient(circle at 50% 90%, rgba(139, 92, 246, 0.08), transparent 40%),
+                var(--aura-bg);
+            color: var(--aura-text);
+            min-height: 100vh;
+            margin: 0;
+        }
+
+        .app-container {
+            max-width: 1440px;
+            padding: 1.5rem 1.75rem 6rem;
+        }
+
+        /* ================= HEADER ================= */
+        .top-header {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 1.25rem;
+            padding: 1rem 1.5rem;
+            border-radius: 20px;
+            background: var(--aura-surface);
+            border: 1px solid var(--aura-border);
+            backdrop-filter: blur(18px);
+            -webkit-backdrop-filter: blur(18px);
+            box-shadow: 0 12px 36px rgba(0, 0, 0, 0.35);
+            margin-bottom: 2rem;
+        }
+
+        .brand {
+            display: flex;
+            align-items: center;
+            gap: 0.95rem;
+        }
+
+        .brand-logo {
+            width: 48px;
+            height: 48px;
+            border-radius: 14px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: linear-gradient(135deg, var(--aura-accent), var(--aura-accent-2));
+            color: #fff;
+            box-shadow: 0 8px 20px rgba(99, 102, 241, 0.38);
+        }
+
+        .brand h3 {
+            margin: 0;
+            font-size: 1.35rem;
+            font-weight: 700;
+            letter-spacing: -0.02em;
+            color: #fff;
+            line-height: 1.1;
+        }
+
+        .brand small {
+            color: var(--aura-muted);
+            font-size: 0.78rem;
+            font-weight: 500;
+            letter-spacing: 0.04em;
+            text-transform: uppercase;
+        }
+
+        .header-actions {
+            display: flex;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 0.85rem;
+        }
+
+        .house-select-wrap {
+            position: relative;
+            display: flex;
+            align-items: center;
+        }
+
+        .house-select-wrap i {
+            position: absolute;
+            left: 14px;
+            color: var(--aura-accent-2);
+            pointer-events: none;
+            font-size: 0.95rem;
+        }
+
+        #houseSelector {
+            min-width: 210px;
+            padding: 0.6rem 2.25rem 0.6rem 2.4rem;
+            border-radius: 12px;
+            background-color: rgba(15, 23, 42, 0.8);
+            border: 1px solid var(--aura-border);
+            color: #fff;
+            font-weight: 500;
+            font-size: 0.92rem;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        #houseSelector:focus {
+            border-color: var(--aura-accent);
+            box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.25);
+            background-color: rgba(15, 23, 42, 0.95);
+            color: #fff;
+        }
+
+        #houseSelector option {
+            background: #0f172a;
+            color: #fff;
+        }
+
+        .btn-add-device {
+            border: none;
+            border-radius: 12px;
+            padding: 0.62rem 1.25rem;
+            font-weight: 600;
+            font-size: 0.9rem;
+            color: #fff;
+            background: linear-gradient(135deg, var(--aura-accent), #4f46e5);
+            box-shadow: 0 6px 18px rgba(99, 102, 241, 0.35);
+            display: inline-flex;
+            align-items: center;
+            gap: 0.45rem;
+            transition: transform 0.15s ease, box-shadow 0.2s ease;
+        }
+
+        .btn-add-device:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 10px 24px rgba(99, 102, 241, 0.5);
+            color: #fff;
+        }
+
+        /* ================= SECTIONS ================= */
+        .section-title {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 1rem;
+            padding: 0 0.25rem;
+        }
+
+        .section-title h4 {
+            margin: 0;
+            font-size: 1.05rem;
+            font-weight: 600;
+            letter-spacing: 0.01em;
+            color: var(--aura-text);
+            display: flex;
+            align-items: center;
+            gap: 0.55rem;
+        }
+
+        .section-title h4 i {
+            color: var(--aura-accent-2);
+        }
+
+        .room-section {
+            margin-bottom: 2.25rem;
+        }
+
+        /* Smooth horizontal carousel */
+        .room-carousel {
+            display: flex;
+            gap: 0.85rem;
+            overflow-x: auto;
+            padding: 0.35rem 0.25rem 0.85rem;
+            scrollbar-width: thin;
+            scrollbar-color: rgba(255, 255, 255, 0.15) transparent;
+        }
+
+        .room-carousel::-webkit-scrollbar {
+            height: 6px;
+        }
+
+        .room-carousel::-webkit-scrollbar-thumb {
+            background: rgba(255, 255, 255, 0.16);
+            border-radius: 999px;
+        }
+
+        /* Subtle enhancement for room cards injected by HomeAuto.js */
+        .room-carousel > * {
+            transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+        }
+
+        /* Responsive device grid */
+        .device-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+            gap: 1.15rem;
+        }
+
+        /* ================= TELEMETRY CONSOLE ================= */
+        .telemetry-console {
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            z-index: 1020;
+            background: rgba(9, 13, 24, 0.88);
+            border-top: 1px solid var(--aura-border);
+            backdrop-filter: blur(14px);
+            -webkit-backdrop-filter: blur(14px);
+            padding: 0.65rem 1.75rem;
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+        }
+
+        .console-title {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.45rem;
+            font-size: 0.72rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.08em;
+            color: var(--aura-accent-2);
+            white-space: nowrap;
+            padding: 0.28rem 0.65rem;
+            border-radius: 8px;
+            background: rgba(6, 182, 212, 0.12);
+            border: 1px solid rgba(6, 182, 212, 0.25);
+        }
+
+        #console-output {
+            font-family: 'SFMono-Regular', Menlo, Monaco, Consolas, monospace;
+            font-size: 0.8rem;
+            color: #cbd5e1;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+            flex: 1;
+        }
+
+        /* ================= MODAL ================= */
+        .modal-content {
+            background: #111827;
+            color: var(--aura-text);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 20px;
+            box-shadow: 0 24px 60px rgba(0, 0, 0, 0.6);
+            overflow: hidden;
+        }
+
+        .modal-header {
+            padding: 1.25rem 1.5rem;
+            border-bottom: 1px solid var(--aura-border);
+            background: rgba(255, 255, 255, 0.02);
+        }
+
+        .modal-title {
+            font-weight: 700;
+            font-size: 1.15rem;
+        }
+
+        .modal-body {
+            padding: 1.5rem;
+        }
+
+        .modal-body label {
+            font-size: 0.8rem;
+            font-weight: 600;
+            color: var(--aura-muted);
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+            margin-bottom: 0.4rem;
+        }
+
+        .modal-body .form-control {
+            background: rgba(15, 23, 42, 0.85);
+            border: 1px solid var(--aura-border);
+            border-radius: 10px;
+            color: #fff;
+            padding: 0.62rem 0.9rem;
+            font-size: 0.92rem;
+        }
+
+        .modal-body .form-control:focus {
+            border-color: var(--aura-accent);
+            box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.25);
+            background: rgba(15, 23, 42, 1);
+            color: #fff;
+        }
+
+        .modal-body .form-control::placeholder {
+            color: #475569;
+        }
+
+        .form-switch .form-check-input {
+            width: 2.6em;
+            height: 1.35em;
+            cursor: pointer;
+        }
+
+        .form-switch .form-check-input:checked {
+            background-color: var(--aura-accent);
+            border-color: var(--aura-accent);
+        }
+
+        .modal-footer {
+            padding: 1rem 1.5rem;
+            border-top: 1px solid var(--aura-border);
+            background: rgba(255, 255, 255, 0.02);
+        }
+
+        @media (max-width: 576px) {
+            .app-container {
+                padding: 1rem 1rem 6rem;
+            }
+            .header-actions {
+                width: 100%;
+            }
+            .house-select-wrap,
+            #houseSelector,
+            .btn-add-device {
+                width: 100%;
+                justify-content: center;
+            }
+            .telemetry-console {
+                padding: 0.6rem 1rem;
+            }
+        }
+    </style>
 </head>
 
 <body>
@@ -24,319 +367,172 @@
 
 <div class="container-fluid app-container">
 
-    <!-- ===================================================== -->
     <!-- HEADER -->
-    <!-- ===================================================== -->
-
     <header class="top-header">
-
         <div class="brand">
-
             <div class="brand-logo">
-                Home
+                <i class="bi bi-house-heart-fill fs-4"></i>
             </div>
-
             <div>
-
                 <h3>Aura</h3>
-
-                <small> Home Automation</small>
-
+                <small>Home Automation</small>
             </div>
-
         </div>
 
         <div class="header-actions">
-
-          <select id="houseSelector" class="form-select">
-    {% for h in houses %}
-        <option value="{{ forloop.counter0 }}"
-            {% if h.house == defaultHouse %}selected{% endif %}>
-            {{ h.house }}
-        </option>
-    {% endfor %}
-</select>
+            <div class="house-select-wrap">
+                <i class="bi bi-geo-alt-fill"></i>
+                <select id="houseSelector" class="form-select" aria-label="Select House">
+                    {% for h in houses %}
+                        <option value="{{ forloop.counter0 }}"
+                            {% if forloop.counter0 == defaultHouseIndex %}selected{% endif %}>
+                            {{ h.house }}
+                        </option>
+                    {% empty %}
+                        <option value="">No houses found</option>
+                    {% endfor %}
+                </select>
+            </div>
 
             <button
-                    class="btn btn-primary"
-                    onclick="openModalForCreate()">
-
+                type="button"
+                class="btn btn-primary btn-add-device"
+                onclick="openModalForCreate()">
                 <i class="bi bi-plus-lg"></i>
-
                 Add Device
-
             </button>
-
         </div>
-
     </header>
 
-    <!-- ===================================================== -->
     <!-- ROOM CAROUSEL -->
-    <!-- ===================================================== -->
-
     <section class="room-section">
-
         <div class="section-title">
-
-            <h4>Rooms</h4>
-
+            <h4><i class="bi bi-grid-fill"></i>Rooms</h4>
         </div>
-
-        <div
-                id="roomCarousel"
-                class="room-carousel">
-
-        </div>
-
+        <div id="roomCarousel" class="room-carousel"></div>
     </section>
 
-    <!-- ===================================================== -->
     <!-- DEVICES -->
-    <!-- ===================================================== -->
-
     <section class="device-section">
-
         <div class="section-title">
-
             <h4 id="currentRoomTitle">
-                Devices
+                <i class="bi bi-cpu-fill"></i>Devices
             </h4>
-
         </div>
-
-        <div
-                id="deviceContainer"
-                class="device-grid">
-
-        </div>
-
+        <div id="deviceContainer" class="device-grid"></div>
     </section>
 
 </div>
 
-
-<!-- ===================================================== -->
 <!-- TELEMETRY -->
-<!-- ===================================================== -->
-
 <div class="telemetry-console">
-
     <div class="console-title">
-
-        <i class="bi bi-terminal"></i>
-
+        <i class="bi bi-terminal-fill"></i>
         API Console
-
     </div>
-
     <div id="console-output">
-
         Waiting...
-
     </div>
-
 </div>
 
-
-
-<!-- ===================================================== -->
 <!-- MODAL -->
-<!-- ===================================================== -->
-
-<div
-        class="modal fade"
-        id="deviceModal"
-        tabindex="-1">
-
+<div class="modal fade" id="deviceModal" tabindex="-1" aria-labelledby="modalTitle" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
-
         <div class="modal-content">
 
             <div class="modal-header">
-
-                <h5 id="modalTitle">
-
-                    Add Device
-
-                </h5>
-
-                <button
-                        class="btn-close btn-close-white"
-                        data-bs-dismiss="modal">
-                </button>
-
+                <h5 id="modalTitle" class="modal-title">Add Device</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
 
             <form id="deviceForm">
-
-                <input
-                        type="hidden"
-                        id="formMode"
-                        value="create">
-
-                <input
-                        type="hidden"
-                        id="deviceUid">
+                <input type="hidden" id="formMode" value="create">
+                <input type="hidden" id="deviceUid">
 
                 <div class="modal-body">
-
-                    <div class="mb-3">
-
-                        <label>House</label>
-
-                        <input
-                                id="inputHouse"
-                                name="House"
-                                class="form-control">
-
-                    </div>
-
-                    <div class="mb-3">
-
-                        <label>Room</label>
-
-                        <input
-                                id="inputRoom"
-                                name="room"
-                                class="form-control">
-
-                    </div>
-
-                    <div class="mb-3">
-
-                        <label>Device Name</label>
-
-                        <input
-                                id="inputName"
-                                name="device_name"
-                                class="form-control">
-
-                    </div>
-
-                    <div class="mb-3">
-
-                        <label>Action</label>
-
-                        <input
-                                id="inputAction"
-                                name="action"
-                                class="form-control">
-
-                    </div>
-
-                    <div class="mb-3">
-
-                        <label>API URL</label>
-
-                        <input
-                                id="inputApiUrl"
-                                name="api_url"
-                                class="form-control">
-
-                    </div>
-
-                    <div class="row">
-
-                        <div class="col">
-
-                            <label>Display Order</label>
-
-                            <input
-                                    type="number"
-                                    id="inputOrder"
-                                    class="form-control"
-                                    value="1">
-
+                    <div class="row g-3 mb-3">
+                        <div class="col-md-6">
+                            <label for="inputHouse">House</label>
+                            <input id="inputHouse" name="House" class="form-control" placeholder="e.g. Main Home">
                         </div>
+                        <div class="col-md-6">
+                            <label for="inputRoom">Room</label>
+                            <input id="inputRoom" name="room" class="form-control" placeholder="e.g. Living Room">
+                        </div>
+                    </div>
 
-                        <div class="col d-flex align-items-end">
+                    <div class="mb-3">
+                        <label for="inputName">Device Name</label>
+                        <input id="inputName" name="device_name" class="form-control" placeholder="e.g. Ceiling Light">
+                    </div>
 
+                    <div class="mb-3">
+                        <label for="inputAction">Action</label>
+                        <input id="inputAction" name="action" class="form-control" placeholder="e.g. toggle">
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="inputApiUrl">API URL</label>
+                        <input id="inputApiUrl" name="api_url" class="form-control" placeholder="https://...">
+                    </div>
+
+                    <div class="row g-3 align-items-center">
+                        <div class="col-6">
+                            <label for="inputOrder">Display Order</label>
+                            <input type="number" id="inputOrder" class="form-control" value="1">
+                        </div>
+                        <div class="col-6 d-flex align-items-end pt-3">
                             <div class="form-check form-switch">
-
-                                <input
-                                        class="form-check-input"
-                                        type="checkbox"
-                                        id="inputActive"
-                                        checked>
-
-                                <label class="form-check-label">
-
-                                    Active
-
-                                </label>
-
+                                <input class="form-check-input" type="checkbox" id="inputActive" checked>
+                                <label class="form-check-label ms-2" for="inputActive">Active</label>
                             </div>
-
                         </div>
-
                     </div>
-
                 </div>
 
                 <div class="modal-footer">
-
-                    <button
-                            type="button"
-                            class="btn btn-secondary"
-                            data-bs-dismiss="modal">
-
-                        Cancel
-
-                    </button>
-
-                    <button
-                            type="submit"
-                            class="btn btn-primary">
-
-                        Save
-
-                    </button>
-
+                    <button type="button" class="btn btn-outline-light border-0" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary btn-add-device">Save Device</button>
                 </div>
-
             </form>
 
         </div>
-
     </div>
-
 </div>
 
-
-<!-- ===================================================== -->
 <!-- DJANGO DATA -->
-<!-- ===================================================== -->
-
 {{ houses|json_script:"houses-data" }}
 
 <script>
+    const HOUSES = JSON.parse(
+        document.getElementById("houses-data").textContent
+    );
+    const DEFAULT_HOUSE_INDEX = {{ defaultHouseIndex|default:0 }};
+    const CRUD_API_URL = "/appg/home-auto-view/api/";
+    const ACTION_API_URL = "/appg/home-auto-action/";
 
-const HOUSES = JSON.parse(
-    document.getElementById("houses-data").textContent
-);
-
-const CRUD_API_URL = "/appg/home-auto-view/api/";
-
-const ACTION_API_URL = "/appg/home-auto-action/";
-
-</script>
-
-
-<!-- Bootstrap -->
-
-<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
-
-<!-- Custom JS -->
-
-<script src="{% static 'js/HomeAuto.js' %}"></script>
-
-</body>
-</html>
-
-<script>
     window.AppConfig = {
         user: "{{ request.user.username }}"
     };
 </script>
+
+<!-- Bootstrap -->
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+
+<!-- Custom JS -->
+<script src="{% static 'js/HomeAuto.js' %}"></script>
 <script src="{% static 'js/aura_standard.js' %}"></script>
+
+<!-- Ensure HomeAuto.js renders the selected default house on load -->
+<script>
+    document.addEventListener("DOMContentLoaded", function () {
+        const selector = document.getElementById("houseSelector");
+        if (selector && HOUSES.length > 0) {
+            selector.value = String(DEFAULT_HOUSE_INDEX);
+            selector.dispatchEvent(new Event("change"));
+        }
+    });
+</script>
+
+</body>
+</html>
